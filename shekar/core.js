@@ -34,7 +34,7 @@ export function assess(a,all,now=today()){
  const group=all.filter(b=>a.id!==b.id&&!!b.demo===!!a.demo)
  const repeat=!!a.repost||group.some(b=>same(a,b)||a.km>0&&a.km===b.km&&a.year===b.year&&a.color&&a.color===b.color&&a.area&&a.area===b.area&&nameId(a)===nameId(b))
  const days=age(a,now)
- const alerts=[days>=14&&'قدیمی • '+number(days)+' روز',repeat&&(a.repost?'بازنشرشده':'احتمال بازنشر'),a.renewed&&'تمدید '+date(a.renewed),!a.verified&&'تأیید نشده',!a.posted&&'تاریخ نامشخص'].filter(Boolean)
+ const alerts=[days>=14&&'قدیمی • '+number(days)+' روز',repeat&&(a.repost?'بازنشرشده':'احتمال بازنشر'),a.boosted&&'نردبان '+date(a.boosted),a.renewed&&'تمدید '+date(a.renewed),!a.verified&&'تأیید نشده',!a.posted&&'تاریخ نامشخص'].filter(Boolean)
  const ident=nameId(a),peers=group.filter(b=>a.model&&a.year&&a.km!=null&&a.gear&&a.body&&clear(b)&&!same(a,b)&&!b.repost&&b.category!=='بایگانی'&&Math.abs(+a.year-b.year)<=1&&Math.abs(a.km-b.km)<=30000&&a.body===b.body&&b.posted&&age(b,now)>=0&&age(b,now)<=30&&ident===nameId(b))
  .filter((b,i,rows)=>!rows.slice(0,i).some(c=>same(b,c)||(b.km>0&&b.km===c.km&&b.color===c.color&&b.year===c.year&&b.area===c.area)))
  .sort((x,y)=>x.price-y.price)
@@ -61,33 +61,239 @@ export function assess(a,all,now=today()){
  return {peers,median,diff,pct,alerts,grade,reason,repeat,days,negotiate:negotiate.join(' ')}
 }
 export function matches(a,s,q){
- let hay=norm([a.title,title(a),a.year,a.color,a.area,'مشهد',a.gear,a.source,a.body,a.tech,a.docs,a.notes,a.terms?'اقساطی قسطی':'نقدی',a.category,grades[s.grade],...s.alerts,a.price,a.km,a.url].join(' '))
+ const price=a.price??a.listedPrice
+ let hay=norm([a.title,title(a),a.year,a.color,a.area,'مشهد',a.gear,a.source,a.body,a.tech,a.docs,a.notes,a.terms==null?'تأیید نشده':a.terms?'اقساطی قسطی':'نقدی',a.category,grades[s.grade],...s.alerts,price,a.km,a.url].join(' '))
  const query=latin(q).replace(/(زیر|تا|بالای|بیشتر از|کمتر از)\s*([\d.,٫٬]+)\s*(میلیارد|میلیون|تومان)?/g,(_,op,raw,unit)=>{
  let p=Number(raw.replace(/[,٬]/g,'').replace('٫','.'))*(unit==='میلیارد'?1e9:unit==='میلیون'?1e6:1)
- return a.price&&(op==='تا'?a.price<=p:op==='بالای'||op==='بیشتر از'?a.price>p:a.price<p)?' ':'!نامطابق!'
+ return price&&(op==='تا'?price<=p:op==='بالای'||op==='بیشتر از'?price>p:price<p)?' ':'!نامطابق!'
  })
- return query.replace(/کی[\s‌]*ام[\s‌]*سی/gi,'kmc').trim().split(/\s+/).every(t=>hay.includes(norm(t)))
+ return query.replace(/کی[\s‌]*ام[\s‌]*سی/gi,'kmc').trim().split(/\s+/).every(t=>t==='نقدی'?a.terms===false:/^(قسطی|اقساطی)$/.test(t)?a.terms===true:hay.includes(norm(t)))
 }
-export function sample(){
- const arr=[
- ['پژو ۲۰۷','اتوماتیک',1403,28000,'سفید',2380,2450,'سجاد',0],
- ['کی‌ام‌سی','J7',1404,17000,'مشکی',6670,6890,'الهیه',1],
- ['دنا پلاس','توربو',1403,34000,'نقره‌ای',2790,2840,'احمدآباد',2],
- ['کوییک','S',1403,42000,'سفید',935,0,'قاسم‌آباد',4],
- ['پژو ۲۰۷','اتوماتیک',1403,24000,'خاکستری',2490,2470,'بلوار وکیل‌آباد',4],
- ['کی‌ام‌سی','J7',1404,11000,'سفید',6820,0,'رضاشهر',6],
- ['پژو ۲۰۷','اتوماتیک',1403,31000,'نقره‌ای',2460,2510,'هاشمیه',8],
- ['دنا پلاس','توربو',1403,31000,'سفید',2410,0,'ملک‌آباد',9],
- ['کی‌ام‌سی','J7',1404,25000,'خاکستری',6750,0,'فرهنگ',11],
- ['دنا پلاس','توربو',1403,37000,'مشکی',2490,2520,'امامت',12],
- ['پژو ۲۰۷','اتوماتیک',1402,35000,'قرمز',2270,0,'آزادشهر',16],
- ['کوییک','S',1402,55000,'خاکستری',897,0,'معلم',18]]
- return arr.map(([model,trim,year,km,color,p,prev,area,ago],i)=>({
- id:'demo'+i,demo:true,model,trim,year,km,color,price:p*1e6,previous:prev?prev*1e6:null,area,posted:shift(-ago),renewed:i===10?shift(-2):null,repost:i===11,verified:i!==1&&i!==3,source:i%3===2?'باما':'دیوار',gear:['دنا پلاس','کوییک'].includes(model)?'دستی':'اتوماتیک',body:'بی‌رنگ',docs:i===1?'ناقص':'کامل',tech:'سالم',photo:'assets/auto-'+i+'.webp',category:'در حال بررسی',terms:i===0||i===5,down:i===0?1200000000:i===5?3500000000:null,count:i===0?8:i===5?10:null,each:i===0?210000000:i===5?490000000:null,interval:1,changed:prev?shift(-Math.max(0,ago-2)):null}))
-}
+export function sample(){return [
+ {
+  "token": "wancbRjj",
+  "photos": [
+   "https://s100.divarcdn.com/static/photo/neda/webp_post/3ZnrI1cV2zmD2xg2dpMTmg/62560671-7d62-420c-8b18-c436c3b26340.webp"
+  ],
+  "model": "پژو ۲۰۷",
+  "trim": "دنده‌ای TU5",
+  "year": 1402,
+  "gear": "دستی",
+  "color": "سفید",
+  "area": "الهیه",
+  "km": 28000,
+  "listedPrice": 2700000000,
+  "body": "سالم و بی‌خط و خش",
+  "tech": "سالم",
+  "posted": "2026-12-20",
+  "boosted": null,
+  "observed": "2026-12-20",
+  "source": "دیوار",
+  "url": "https://divar.ir/v/wancbRjj",
+  "verified": false
+ },
+ {
+  "token": "wankpesU",
+  "photos": [
+   "https://s100.divarcdn.com/static/photo/neda/webp_post/axFzCmnnK-sKrv2zOtjX2Q/ff58104c-5861-48ed-a5f4-09151712bc88.webp"
+  ],
+  "model": "کی‌ام‌سی",
+  "trim": "J7",
+  "year": 1402,
+  "gear": "اتوماتیک",
+  "color": "مشکی",
+  "area": "فلسطین",
+  "km": 40000,
+  "listedPrice": 5380000000,
+  "body": "سالم و بی‌خط و خش",
+  "tech": "سالم",
+  "posted": "2026-12-20",
+  "boosted": null,
+  "observed": "2026-12-20",
+  "source": "دیوار",
+  "url": "https://divar.ir/v/wankpesU",
+  "verified": false
+ },
+ {
+  "token": "wanI6lRv",
+  "photos": [
+   "https://s100.divarcdn.com/static/photo/neda/webp_post/qyQWuSsr28AvYjPYPvy7xw/faed55fb-7094-405b-a9a0-a953b667f2f8.webp"
+  ],
+  "model": "دنا پلاس",
+  "trim": "6 دنده معمولی",
+  "year": 1404,
+  "gear": "دستی",
+  "color": "مشکی",
+  "area": "هدایت",
+  "km": 34000,
+  "listedPrice": 3220000000,
+  "body": "سالم و بی‌خط و خش",
+  "tech": "سالم",
+  "posted": "2026-12-20",
+  "boosted": null,
+  "observed": "2026-12-20",
+  "source": "دیوار",
+  "url": "https://divar.ir/v/wanI6lRv",
+  "verified": false
+ },
+ {
+  "token": "wancLIo1",
+  "photos": [
+   "https://s100.divarcdn.com/static/photo/neda/webp_post/5SSK-mjQh3thlcLGD8WyAw/7c326015-ae17-4833-901b-ca0a60b62a07.webp"
+  ],
+  "model": "کوییک",
+  "trim": "دنده‌ای R",
+  "year": 1402,
+  "gear": "دستی",
+  "color": "سفید",
+  "area": "سرافرازان",
+  "km": 51000,
+  "listedPrice": 1655000000,
+  "body": "سالم و بی‌خط و خش",
+  "tech": "سالم",
+  "posted": "2026-12-20",
+  "boosted": null,
+  "observed": "2026-12-20",
+  "source": "دیوار",
+  "url": "https://divar.ir/v/wancLIo1",
+  "verified": false
+ },
+ {
+  "token": "wan0b4H_",
+  "photos": [
+   "https://s100.divarcdn.com/static/photo/neda/webp_post/8fskbn9ED1CmMFoX9IY-VA/6391a1c4-83de-43c0-9835-059c4dcce356.webp"
+  ],
+  "model": "پژو ۲۰۶",
+  "trim": "تیپ ۲",
+  "year": 1391,
+  "gear": "دستی",
+  "color": "خاکستری",
+  "area": "امام رضا (ع)",
+  "km": 200000,
+  "listedPrice": 1425000000,
+  "body": "رنگ‌شدگی در ۱ ناحیه",
+  "tech": "سالم",
+  "posted": "2026-12-20",
+  "boosted": null,
+  "observed": "2026-12-20",
+  "source": "دیوار",
+  "url": "https://divar.ir/v/wan0b4H_",
+  "verified": false
+ },
+ {
+  "token": "wan46CCH",
+  "photos": [
+   "https://s100.divarcdn.com/static/photo/neda/webp_post/YVs64Sdr5g_OBs4aHsyQVw/1b8c0a42-4584-4a38-a425-95345ea81e26.webp"
+  ],
+  "model": "کی‌ام‌سی",
+  "trim": "J7",
+  "year": 1403,
+  "gear": "اتوماتیک",
+  "color": "سفید",
+  "area": "هفت تیر (حافظ)",
+  "km": 54000,
+  "listedPrice": 6380000000,
+  "body": "سالم و بی‌خط و خش",
+  "tech": "سالم",
+  "posted": "2026-12-20",
+  "boosted": null,
+  "observed": "2026-12-20",
+  "source": "دیوار",
+  "url": "https://divar.ir/v/wan46CCH",
+  "verified": false
+ },
+ {
+  "token": "waWg8S1-",
+  "photos": [
+   "https://s100.divarcdn.com/static/photo/neda/webp_post/iGgIMLxZXHChTeKLzy4Hxg/ddcec9ec-1890-4fcf-9e0e-48892012ebe3.webp"
+  ],
+  "model": "پژو ۲۰۷",
+  "trim": "دنده‌ای TU5",
+  "year": 1399,
+  "gear": "دستی",
+  "color": "مشکی",
+  "area": "جاهد شهر",
+  "km": 130000,
+  "listedPrice": 2090000000,
+  "body": "رنگ‌شدگی در ۱ ناحیه",
+  "tech": "سالم",
+  "posted": "2026-12-07",
+  "boosted": "2026-12-20",
+  "observed": "2026-12-20",
+  "source": "دیوار",
+  "url": "https://divar.ir/v/waWg8S1-",
+  "verified": false
+ },
+ {
+  "token": "wanoowv-",
+  "photos": [
+   "https://s100.divarcdn.com/static/photo/neda/webp_post/LGAYCe5jhA0ItL0CV1SJEw/60095c2f-32c6-49bf-ad96-476f5bace127.webp"
+  ],
+  "model": "کوییک",
+  "trim": "GX تیپ L",
+  "year": 1401,
+  "gear": "دستی",
+  "color": "سفید",
+  "area": "جوادیه",
+  "km": 100000,
+  "listedPrice": 1610000000,
+  "body": "سالم و بی‌خط و خش",
+  "tech": "سالم",
+  "posted": "2026-12-20",
+  "boosted": null,
+  "observed": "2026-12-20",
+  "source": "دیوار",
+  "url": "https://divar.ir/v/wanoowv-",
+  "verified": false
+ },
+ {
+  "token": "wan47Pp7",
+  "photos": [
+   "https://s100.divarcdn.com/static/photo/neda/webp_post/-jWQI1dB-HKJlE09XIGbRA/b3527b89-3403-4998-afb5-f2490108d766.webp"
+  ],
+  "model": "پژو ۲۰۶",
+  "trim": "تیپ ۲",
+  "year": 1398,
+  "gear": "دستی",
+  "color": "مشکی",
+  "area": "نوفل لوشاتو",
+  "km": 83000,
+  "listedPrice": 1956000000,
+  "body": "سالم و بی‌خط و خش",
+  "tech": "سالم",
+  "posted": "2026-12-20",
+  "boosted": null,
+  "observed": "2026-12-20",
+  "source": "دیوار",
+  "url": "https://divar.ir/v/wan47Pp7",
+  "verified": false
+ },
+ {
+  "token": "wan0rxTU",
+  "photos": [
+   "https://s100.divarcdn.com/static/photo/neda/webp_post/VaRR_t-SYZGNuJZgdQ9CGQ/49f44ab0-f152-4eb9-b637-ad6dfa06b929.webp"
+  ],
+  "model": "پراید",
+  "trim": "Saba GLXI",
+  "year": 1388,
+  "gear": "دستی",
+  "color": "نقره‌ای",
+  "area": "جاهد شهر",
+  "km": 318000,
+  "listedPrice": 795000000,
+  "body": "خط و خش جزیی",
+  "tech": "تعیین‌نشده",
+  "posted": "2026-12-20",
+  "boosted": null,
+  "observed": "2026-12-20",
+  "source": "دیوار",
+  "url": "https://divar.ir/v/wan0rxTU",
+  "verified": false
+ }
+].map(r=>({...r,photo:'assets/'+r.token+'.webp',id:'divar-'+r.token,price:null,terms:null,category:'در حال بررسی',demo:true,imported:true,verified:false,notes:'قیمت پایهٔ درج‌شده در دیوار. قیمت نقدی و وضعیت خودرو باید بررسی شود.'}))}
 export function csv(rows,all){
- const fields=['نوع داده','خودرو','سال','محله','دسته','منبع','کارکرد','گیربکس','رنگ','قیمت تومان','قیمت قبلی','کاهش تومان','تاریخ تغییر','تاریخ انتشار','تمدید','بدنه','فنی','مدارک','نوع فروش','پیش‌پرداخت','تعداد اقساط','مبلغ هر قسط','فاصله ماه','جمع اقساط و پیش','شرایط','اعتبار','ارزیابی','دلیل','تعداد مشابه','میانه تومان','فرصت مذاکره','هشدارها','لینک','یادداشت']
- const out=rows.map(a=>{let s=assess(a,all);return [a.demo?'نمونه':'شخصی',title(a),a.year,a.area,a.category,a.source,a.km,a.gear,a.color,a.price,a.previous,Math.max(0,delta(a)),date(a.changed),date(a.posted),date(a.renewed),a.body,a.tech,a.docs,a.terms?'اقساطی':'نقدی',a.down,a.count,a.each,a.terms?a.interval:null,total(a),a.conditions,a.verified?'تأییدشده':'تأیید نشده',grades[s.grade],s.reason,s.peers.length,s.median,s.negotiate,s.alerts.join('، '),a.url,a.notes]})
+ const fields=['نوع داده','خودرو','سال','محله','دسته','منبع','کارکرد','گیربکس','رنگ','مبلغ آگهی تومان','قیمت نقدی تومان','قیمت قبلی','کاهش تومان','تاریخ تغییر','تاریخ انتشار','تمدید','بدنه','فنی','مدارک','نوع فروش','پیش‌پرداخت','تعداد اقساط','مبلغ هر قسط','فاصله ماه','جمع اقساط و پیش','شرایط','اعتبار','ارزیابی','دلیل','تعداد مشابه','میانه تومان','فرصت مذاکره','هشدارها','لینک','یادداشت']
+ const out=rows.map(a=>{let s=assess(a,all);return [a.demo?'رصد دیوار':'شخصی',title(a),a.year,a.area,a.category,a.source,a.km,a.gear,a.color,a.listedPrice,a.price,a.previous,Math.max(0,delta(a)),date(a.changed),date(a.posted),date(a.renewed),a.body,a.tech,a.docs,a.terms==null?'تأیید نشده':a.terms?'اقساطی':'نقدی',a.down,a.count,a.each,a.terms?a.interval:null,total(a),a.conditions,a.verified?'تأییدشده':'تأیید نشده',grades[s.grade],s.reason,s.peers.length,s.median,s.negotiate,s.alerts.join('، '),a.url,a.notes]})
  const cell=v=>{let t=String(v??'');return '"'+(/^[\s\u200e\u200f]*[=+@-]/.test(t)?"'":'')+t.replaceAll('"','""')+'"'}
  return '\ufeff'+[fields,...out].map(r=>r.map(cell).join(',')).join('\r\n')
 }
