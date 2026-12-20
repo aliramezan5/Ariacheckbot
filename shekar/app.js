@@ -1,7 +1,7 @@
 import {parseBot} from './feed.js?v=8b762a8a22'
 import {icons} from './icons.js?v=03aa4c2ec0'
-import {latin,date,iso,shift,today,fa,number as num,amount,numeric,grades,title,age,delta,total,sample,matches,assess,csv,same} from './core.js?v=6a18cdbf14'
-import {publicUrl,formatPost,CHANNEL} from './post.js?v=bb8275a172'
+import {latin,date,iso,shift,today,fa,number as num,amount,numeric,grades,title,age,delta,total,sample,matches,assess,csv,same} from './core.js?v=c9c740fe43'
+import {publicUrl,CHANNEL} from './post.js?v=65afa11895'
 const $=s=>document.querySelector(s), pop=$('#pop'), app=$('#app')
 const esc=s=>String(s??'').replace(/[<>"'&]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const ico=(name,size=20)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]||''}</svg>`
@@ -44,8 +44,8 @@ const bodyList=['بی‌رنگ','خط و خش جزئی','یک لکه رنگ','چ
 const boxes=['دستی','اتوماتیک','نیمه‌اتوماتیک']
 const palettes={'سفید':'#fff','مشکی':'#202324','خاکستری':'#71757b','نقره‌ای':'#c5c8cb','قرمز':'#c13533','آبی':'#2769ae','نوک مدادی':'#535963'}
 const show=v=>v==null||v===''?'تأیید نشده':esc(v)
-const asking=a=>a.price??a.listedPrice
-const cost=a=>`<span class="cost">${asking(a)?num(asking(a))+' <small>تومان'+(!a.price?' • آگهی':'')+'</small>':'تأیید نشده'}</span>`
+const asking=a=>a.listedPrice??a.price
+const cost=a=>`<span class="cost">${asking(a)?num(asking(a))+' <small>تومان'+'</small>':'تأیید نشده'}</span>`
 const trend=a=>{let d=delta(a);return d?`<span class="change ${d<0?'up':''}" title="قیمت قبلی ${amount(a.previous)}">${ico(d>0?'ArrowDown':'ArrowUp',17)}<bdi>${num(Math.abs(d*100/a.previous))}٪</bdi></span>`:''}
 const badge=a=>`<span class="badge c${stats(a).grade}">${ico(['CircleCheck','Clock3','CircleAlert'][stats(a).grade],18)}${grades[stats(a).grade]}</span>`
 const book=a=>ib('book',a.book?'حذف نشان':'نشان کردن','Bookmark',a.id,a.book?'marked':'')
@@ -73,7 +73,7 @@ const metrics=[
  ['تعداد آگهی‌ها','CarFront',()=>true,'#009b8a'],
  ['ارزش بررسی','CircleCheck',a=>stats(a).grade===0,'#39930b'],
  ['کاهش قیمت','TrendingDown',a=>delta(a)>0,'#ed8300'],
- ['نیازمند مدرک','FileCheck2',a=>stats(a).grade===1,'#8051d6']]
+ ['بررسی بیشتر','FileCheck2',a=>stats(a).grade===1,'#8051d6']]
 const observedMetrics=[metrics[0],['زیر ۵۰ هزار کیلومتر','Gauge',a=>a.km!=null&&a.km<50000,'#39930b'],['دنده دستی','Settings2',a=>a.gear==='دستی','#ed8300'],metrics[3]]
 function measures(){return demo?observedMetrics:metrics}
 function overview(){return `<div class="metrics">${measures().map(([t,i,fn,col],j)=>{let r=db().filter(fn);return `<button data-act="metric" data-id="${j}" class="metric ${quick===String(j)?'on':''}" style="--col:${col}" title="تعداد کل و روند ۱۴ روزه بر اساس میانگین وزنی ۳ روزه"><span>${ico(i,24)}${t}</span><strong>${num(r.length)}</strong>${spark(r,j)}</button>`}).join('')}</div>`}
@@ -86,13 +86,13 @@ function card(a){
  <div class="spec"><span>${ico('Gauge',17)}${a.km!=null?num(a.km)+' کیلومتر':'نامشخص'}</span><i></i><span>${ico('Settings2',17)}${esc(a.gear||'نامشخص')}</span><i></i><span><b style="background:${Object.hasOwn(palettes,a.color)?palettes[a.color]:'#ddd'}"></b>${esc(a.color||'نامشخص')}</span></div>
  <div class="row price">${cost(a)}${trend(a)}</div>
  ${s.alerts.length?`<div class="tags">${s.alerts.map(x=>`<small>${esc(x)}</small>`).join('')}</div>`:''}
- <div class="cardfoot row"><span>${ico('MapPin',16)}${esc(a.area||'مشهد')}<i></i>${date(a.renewed||a.posted,true)||'بدون تاریخ'}</span>${selection(a)}</div>
+ <div class="cardfoot row"><span>${ico('MapPin',16)}${esc(a.area||'مشهد')}<i></i>${esc(when(a))}</span>${selection(a)}</div>
  </div></article>`
 }
-function table(rows){return `<div class="table"><table><thead><tr>${['مقایسه','خودرو','سال','کارکرد','قیمت (تومان)','تغییر','شرایط','انتشار','منبع','ارزیابی','اعتبار','هشدار',''].map(c=>'<th>'+c+'</th>').join('')}</tr></thead><tbody>${rows.map(a=>`<tr><td>${selection(a)}</td><td>${btn('detail',esc(title(a)),null,'text',a.id)}</td><td>${fa(a.year)}</td><td>${num(a.km)}</td><td>${num(asking(a))}${a.price||!a.listedPrice?'':' • آگهی'}</td><td>${trend(a)||'—'}</td><td>${a.terms==null?'تأیید نشده':a.terms?'اقساطی':'نقدی'}</td><td>${date(a.posted)||'—'}</td><td>${show(a.source)}</td><td>${badge(a)}</td><td>${a.verified?'تأییدشده':'تأیید نشده'}</td><td>${esc(stats(a).alerts.join('، ')||'—')}</td><td>${book(a)}${ib('options','گزینه‌ها','Ellipsis',a.id)}</td></tr>`).join('')}</tbody></table></div>`}
+function table(rows){return `<div class="table"><table><thead><tr>${['مقایسه','خودرو','سال','کارکرد','قیمت (تومان)','تغییر','انتشار','منبع','ارزیابی','هشدار',''].map(c=>'<th>'+c+'</th>').join('')}</tr></thead><tbody>${rows.map(a=>`<tr><td>${selection(a)}</td><td>${btn('detail',esc(title(a)),null,'text',a.id)}</td><td>${fa(a.year)}</td><td>${num(a.km)}</td><td>${num(asking(a))}${a.price||!a.listedPrice?'':' • آگهی'}</td><td>${trend(a)||'—'}</td><td>${esc(when(a))}</td><td>${show(a.source)}</td><td>${badge(a)}</td><td>${esc(stats(a).alerts.join('، ')||'—')}</td><td>${book(a)}${ib('options','گزینه‌ها','Ellipsis',a.id)}</td></tr>`).join('')}</tbody></table></div>`}
 function selected(a){
  let f=filters,s=stats(a)
- return (page!=='saved'||a.book)&&(page!=='alerts'||s.alerts.length||delta(a)>0)&&(!quick||measures()[+quick][2](a))&&matches(a,s,q)&&(!f.min||asking(a)&&asking(a)>=f.min)&&(!f.max||asking(a)&&asking(a)<=f.max)&&(!f.km||a.km!=null&&a.km<=f.km)&&(!f.down||a.terms&&a.down!=null&&a.down<=f.down)&&(!f.each||a.terms&&a.each&&a.each<=f.each)&&(!f.grade||grades[s.grade]===f.grade)&&(!f.terms||f.terms===(a.terms==null?'تأیید نشده':a.terms?'اقساطی':'نقدی'))&&(!f.valid||f.valid===(a.verified?'تأییدشده':'تأیید نشده'))&&['model','year','source','gear','body','category','area'].every(k=>!f[k]||f[k]===String(a[k]))&&(!f.flag||({'قدیمی':s.days>=14,'بازنشر':s.repeat,'کاهش قیمت':delta(a)>0,'تمدید':!!a.renewed})[f.flag])
+ return (page!=='saved'||a.book)&&(page!=='alerts'||s.alerts.length||delta(a)>0)&&(!quick||measures()[+quick][2](a))&&matches(a,s,q)&&(!f.min||asking(a)&&asking(a)>=f.min)&&(!f.max||asking(a)&&asking(a)<=f.max)&&(!f.km||a.km!=null&&a.km<=f.km)&&(!f.grade||grades[s.grade]===f.grade)&&['model','year','source','gear','body','area'].every(k=>!f[k]||f[k]===String(a[k]))&&(!f.flag||({'قدیمی':s.days>=14,'بازنشر':s.repeat,'کاهش قیمت':delta(a)>0,'تمدید':!!a.renewed})[f.flag])
 }
 const newest=a=>a.renewed||a.posted||''
 const orders={new:(a,b)=>newest(b).localeCompare(newest(a)),low:(a,b)=>(asking(a)||Infinity)-(asking(b)||Infinity),high:(a,b)=>asking(b)-asking(a),km:(a,b)=>(a.km??Infinity)-(b.km??Infinity),drop:(a,b)=>delta(b)-delta(a),best:(a,b)=>stats(a).grade-stats(b).grade||(stats(a).pct??999)-(stats(b).pct??999)}
@@ -122,13 +122,12 @@ function render(){
  <label class="order">${ico('ArrowDownUp',19)}<select id="sort" aria-label="مرتب‌سازی">${Object.entries({new:'جدیدترین',low:'ارزان‌ترین',high:'گران‌ترین',km:'کم‌کارترین',drop:'بیشترین کاهش',best:'اولویت بررسی'}).map(([v,t])=>`<option value="${v}" ${sort===v?'selected':''}>${t}</option>`).join('')}</select></label>
  <div class="views">${ib('mode','نمای کارتی','LayoutGrid','grid',mode==='grid'?'active':'')+ib('mode','نمای جدول','List','table',mode==='table'?'active':'')}</div></section>
  <div id="results"></div>
- <footer>${demo?'عکس و مبلغ از همان آگهی در دیوار • رصد ۲۹ آذر ۱۴۰۵ • موجودی و قیمت نقدی تأیید نشده':'اطلاعات در همین مرورگر ذخیره می‌شود.'} ${btn('library',demo?'ورود به داده‌های من':'مدیریت داده‌ها',null,'text')}</footer>`
+ <footer>${demo?'عکس و مبلغ از همان آگهی در دیوار • رصد ۲۹ آذر ۱۴۰۵':'اطلاعات در همین مرورگر ذخیره می‌شود.'} ${btn('library',demo?'ورود به داده‌های من':'مدیریت داده‌ها',null,'text')}</footer>`
  results()
  if(page==='all'&&scanState)drawScan()
  $('#q').oninput=e=>{q=e.target.value;results()}
  $('#sort').onchange=e=>{sort=e.target.value;results()}
 }
-
 
 function field(k,t,val='',opt=''){
  return `<label class="field">${t}<input name="${k}" value="${esc(val)}" ${opt}></label>`
@@ -144,11 +143,11 @@ function filter(){
  let choiceFor=(k,t,list=db().map(a=>a[k]))=>choice(k,t,list,filters[k])
  let f=filters
  dialog('فیلتر آگهی‌ها',`<form id="filters"><div class="fields">
- ${choiceFor('model','خودرو')+choiceFor('year','سال ساخت')+choiceFor('area','محله')+choiceFor('category','دسته',categories)+choiceFor('grade','ارزیابی',grades)+choiceFor('valid','اعتبار',['تأییدشده','تأیید نشده'])+choiceFor('flag','هشدار',['بازنشر','قدیمی','کاهش قیمت','تمدید'])+choiceFor('source','منبع')+choiceFor('gear','گیربکس')+choiceFor('body','بدنه')+nf('min','از قیمت (تومان)',f.min)+nf('max','تا قیمت (تومان)',f.max)+nf('km','حداکثر کارکرد',f.km)+choiceFor('terms','فروش',['اقساطی','نقدی'])+nf('down','سقف پیش‌پرداخت (تومان)',f.down)+nf('each','سقف هر قسط (تومان)',f.each)}
+ ${choiceFor('model','خودرو')+choiceFor('year','سال ساخت')+choiceFor('area','محله')+choiceFor('grade','ارزیابی',grades)+choiceFor('flag','هشدار',['بازنشر','قدیمی','کاهش قیمت','تمدید'])+choiceFor('source','منبع')+choiceFor('gear','گیربکس')+choiceFor('body','بدنه')+nf('min','از قیمت (تومان)',f.min)+nf('max','تا قیمت (تومان)',f.max)+nf('km','حداکثر کارکرد',f.km)}
  </div><div class="end">${submit('اعمال فیلتر')+btn('reset','پاک کردن فیلترها',null,'btn')}</div></form>`)
  $('#filters').onsubmit=e=>{
    e.preventDefault();let data=Object.fromEntries(new FormData(e.target))
-   for(let k of ['min','max','km','down','each']){data[k]=numeric(data[k]);if(Number.isNaN(data[k]))return toast('مقدار عددی نامعتبر است.')}
+   for(let k of ['min','max','km']){data[k]=numeric(data[k]);if(Number.isNaN(data[k]))return toast('مقدار عددی نامعتبر است.')}
    if(data.max&&data.min>data.max)return toast('سقف قیمت کمتر از حداقل است.')
    filters=data;close();render()
  }
@@ -160,69 +159,60 @@ function compress(file){
   im.onerror=()=>{URL.revokeObjectURL(src);reject(Error('تصویر خوانا نیست.'))};im.src=src
  })
 }
-const note=(k,t,v)=>`<label class="field full">${t}<textarea name="${k}" maxlength="1600" rows="2">${esc(v)}</textarea></label>`
+const note=(k,t,v)=>`<label class="field full">${t}<textarea name="${k}" maxlength="5000" rows="2">${esc(v)}</textarea></label>`
 function edit(row={},importing=false){
- const a={...row},existing=!!a.id&&!importing
+ const a={...row,price:asking(row)},existing=!!a.id&&!importing
  const dayField=(k,t)=>field(k,t,date(a[k]),`placeholder="${date(today())}" inputmode="text" maxlength="10" dir="ltr"`)
  let photo=a.photo
- const info=importing?'ورودی جدید تا بررسی شما تأیید نشده می‌ماند.':!existing&&demo?'آگهی جدید در «داده‌های من» ثبت می‌شود.':'ذخیره در همین مرورگر'
- dialog(existing?'ویرایش آگهی':'ثبت آگهی',`<form id="entry"><p class="hint">${info} مبالغ به تومان‌اند.</p>${gallery(a)}${a.listedPrice?`<p>مبلغ درج‌شده در آگهی <strong>${amount(a.listedPrice)}</strong> • قیمت نقدی را جداگانه بررسی کنید.</p>`:''}
+ const info=importing?'ذخیره در آگهی‌های من':!existing&&demo?'آگهی جدید در «داده‌های من» ثبت می‌شود.':'ذخیره در همین مرورگر'
+ dialog(existing?'ویرایش آگهی':'ثبت آگهی',`<form id="entry"><p class="hint">${info} مبالغ به تومان‌اند.</p>${gallery(a)}
  <div class="fields">
  ${field('model','نام خودرو *',a.model||a.title,'required maxlength="75" placeholder="پژو ۲۰۷" list="models"')}<datalist id="models">${[...new Set(['پژو ۲۰۷','دنا پلاس','کی‌ام‌سی','کوییک',...mine.map(x=>x.model)])].map(m=>`<option value="${esc(m)}"></option>`).join('')}</datalist>
- ${field('trim','تیپ',a.trim,'maxlength="55" placeholder="پانوراما"')+field('year','سال ساخت *',fa(a.year),'required maxlength="4" inputmode="numeric"')+nf('km','کارکرد (کیلومتر)',a.km)+field('area','محلهٔ مشهد',a.area,'maxlength="45"')+field('color','رنگ',a.color,'maxlength="28"')+choice('gear','گیربکس',boxes,a.gear,'تأیید نشده')+choice('category','دسته',categories,a.category||categories[0],null)}
+ ${field('trim','تیپ',a.trim,'maxlength="55" placeholder="پانوراما"')+field('year','سال ساخت *',fa(a.year),'required maxlength="4" inputmode="numeric"')+nf('km','کارکرد (کیلومتر)',a.km)+field('area','محلهٔ مشهد',a.area,'maxlength="45"')+field('color','رنگ',a.color,'maxlength="28"')+choice('gear','گیربکس',boxes,a.gear,'تأیید نشده')}
  </div><h3>قیمت و تاریخ آگهی</h3><div class="fields">
- ${nf('price','قیمت نقدی',a.price,true)+nf('previous','قیمت قبلی',a.previous)}
- <div class="full">${check('unknown','قیمت نقدی تأیید نشده است',importing&&!a.price||existing&&!a.price)}</div>
+ ${nf('price','مبلغ آگهی',a.price,true)}<details class="full"><summary>سابقهٔ قیمت و تغییرات</summary>${nf('previous','قیمت قبلی',a.previous)+dayField('renewed','تمدید')+dayField('changed','تغییر قیمت')+check('repost','بازنشر شده',a.repost)}</details>
+
  <div class="hint full" id="previewDelta"></div>
- ${dayField('posted','تاریخ انتشار شمسی')+dayField('renewed','آخرین تمدید یا نردبان')+dayField('changed','تاریخ تغییر قیمت')+choice('source','منبع',['دستی','دیوار','باما','کانال','ربات','سایر'],a.source||'دستی',null)}
+ ${dayField('posted','تاریخ انتشار شمسی')+choice('source','منبع',['دستی','دیوار','باما','کانال','ربات','سایر'],a.source||'دستی',null)}
  <div class="full">${field('url','لینک آگهی',a.url,'type="url" dir="ltr" placeholder="https://" maxlength="1200"')}</div>
- ${check('repost','بازنشر شده',a.repost)+check('terms','فروش اقساطی',a.terms)+check('unspecified','نوع فروش نامشخص',a.terms==null)}
- </div>
- <div class="fields finance" id="finance" hidden>
- ${nf('down','پیش‌پرداخت',a.down)+nf('each','مبلغ هر قسط',a.each)+nf('count','تعداد اقساط',a.count)+nf('interval','فاصلهٔ اقساط (ماه)',a.interval||1)+note('conditions','شرایط چک و ضمانت',a.conditions)}
- <div id="previewTotal" class="full hint"></div></div>
- <h3>وضعیت و مدارک</h3><div class="fields">
- ${choice('body','بدنه',bodyList,a.body,'تأیید نشده')+choice('tech','وضعیت فنی',['سالم','نیازمند تعمیر','ایراد اساسی'],a.tech,'تأیید نشده')+choice('docs','مدارک',['کامل','ناقص','دارای مغایرت'],a.docs,'تأیید نشده')+nf('score','امتیاز کانال از ۱۱ (اختیاری)',a.score)}
+ </div><h3>مشخصات خودرو</h3><div class="fields">
+ ${choice('body','بدنه',bodyList,a.body,'انتخاب کنید')+choice('tech','وضعیت فنی',['سالم','نیازمند تعمیر','ایراد اساسی'],a.tech,'انتخاب کنید')+field('saleType','نوع فروش',a.saleType||(!a.imported?'نقدی':''))+note('description','توضیحات آگهی',a.description)}
+
  <label class="field full">عکس روی کارت<input type="file" id="image" accept="image/*"></label>
- ${note('notes','یادداشت خصوصی',a.notes)}
- <div class="full">${importing?'ورودی جدید با برچسب «تأیید نشده» ذخیره می‌شود. پس از بررسی، آگهی را ویرایش کنید.':check('verified','اطلاعات و مدارک را بررسی و تأیید کردم',a.verified)}</div></div>
+ ${note('notes','یادداشت خصوصی',cleanNotes(a))}
+</div>
  <div class="end">${submit('ذخیرهٔ آگهی','Save')+btn('close','انصراف',null,'btn')}</div></form>`,true)
  let form=$('#entry'),el=form.elements
  function vals(){return Object.fromEntries([...form.querySelectorAll('[data-number],[name=year]')].map(e=>[e.name,numeric(e.value)]))}
  function calc(){
- el.price.required=!el.unknown.checked
- el.price.disabled=el.unknown.checked
+
  let v=vals()
- if(el.unknown.checked)v.price=null
- $('#finance').hidden=!el.terms.checked
+
  let old=(existing&&a.price!==v.price&&(a.previous??null)===v.previous)?a.price:v.previous
  $('#previewDelta').textContent=old&&v.price?'تغییر نسبت به '+amount(old)+' • '+(old>=v.price?'کاهش ':'افزایش ')+amount(Math.abs(old-v.price)):''
- let t=total({...v,terms:true});$('#previewTotal').textContent=t?'جمع پرداخت '+amount(t)+(v.price?' • اختلاف با نقد '+amount(t-v.price):''):'برای محاسبهٔ جمع، پیش‌پرداخت، تعداد و مبلغ هر قسط را وارد کنید.'
+
  }
- form.oninput=e=>{if(e.target===el.terms)el.unspecified.checked=false;if(e.target===el.unspecified&&el.unspecified.checked)el.terms.checked=false;calc()};calc()
+ form.oninput=calc;calc()
  form.onsubmit=async e=>{
  e.preventDefault();let f=Object.fromEntries(new FormData(form)),v=vals()
- if(f.unknown){v.price=null;f.verified=false}
- if(!f.model.trim()||(!v.price&&!f.unknown)||v.price>1e14||!v.year||!(v.year>=1250&&v.year<=+dateYear()||v.year>=1900&&v.year<=Number(today().slice(0,4))+1)||Object.values(v).some(Number.isNaN))return toast('نام، سال ساخت چهاررقمی و قیمت صحیح را وارد کنید.')
+
+ if(!f.model.trim()||!v.price||v.price>1e14||!v.year||!(v.year>=1250&&v.year<=+dateYear()||v.year>=1900&&v.year<=Number(today().slice(0,4))+1)||Object.values(v).some(Number.isNaN))return toast('نام، سال ساخت چهاررقمی و قیمت صحیح را وارد کنید.')
  if((v.previous??0)>1e14||(v.km??0)>10000000)return toast('قیمت قبلی یا کارکرد را بررسی کنید.')
- if(v.score>11)return toast('امتیاز کانال بین صفر و ۱۱ است.')
+
  for(let k of ['posted','renewed','changed']){
  f[k]=iso(f[k]);if(f[k]===false||f[k]>today())return toast('تاریخ معتبر تا امروز را به شکل '+date(today())+' وارد کنید.')
  }
  if(f.posted&&[f.changed,f.renewed].some(x=>x&&x<f.posted))return toast('تاریخ تغییر یا تمدید پیش از انتشار است.')
  if(f.url&&!url(f.url))return toast('لینک معتبر با https وارد کنید.')
- if(f.terms){
- if(v.each===0||v.count===0||!v.interval||v.interval>120||v.count>600||(v.price&&v.down>v.price)||v.each>1e14||total({...v,terms:true})>Number.MAX_SAFE_INTEGER)return toast('مبالغ، تعداد و فاصلهٔ اقساط را بررسی کنید.')
- }else{v.each=v.down=v.count=v.interval=null;f.conditions=''}
- if(importing)f.verified=false
+
  const isDemo=!!(existing&&a.demo),list=isDemo?demos:mine
  if(existing&&v.price&&a.price&&a.price!==v.price){if(v.previous===(a.previous??null))v.previous=a.price;if(f.changed===(a.changed??null))f.changed=today()}
  const id=existing?a.id:crypto.randomUUID()
- let obj={...a,...f,...v,id,model:f.model.trim(),trim:f.trim.trim(),repost:!!f.repost,terms:f.unspecified?null:!!f.terms,verified:!!f.verified,demo:isDemo,token:publicUrl({url:f.url})?.split('/').pop()||'',book:!!a.book}
+ let obj={...a,...f,...v,id,model:f.model.trim(),trim:f.trim.trim(),repost:!!f.repost,terms:/اقساط|حواله|قسطی/.test(f.saleType)?true:/نقد/.test(f.saleType)?false:null,verified:false,listedPrice:v.price,demo:isDemo,token:publicUrl({url:f.url})?.split('/').pop()||'',book:!!a.book}
  if(list.some(x=>x.id!==id&&same(x,obj)))return toast('این لینک ثبت شده است. قیمت آگهی قبلی را ویرایش کنید.')
  if(!obj.previous||!obj.price)obj.changed=null
  if(obj.previous&&v.price&&existing&&v.price!==a.price&&!obj.changed)obj.changed=today()
- if(obj.url!==a.url){delete obj.imported;delete obj.receipt;delete obj.listedPrice;delete obj.photos;delete obj.boosted;photo=''}
+ if(obj.url!==a.url){delete obj.imported;delete obj.receipt;delete obj.peers;delete obj.photos;delete obj.boosted;photo=''}
  const file=$('#image').files[0]
  if(file){try{photo=await compress(file)}catch(err){return toast(err.message)}}
  obj.photo=photo
@@ -234,38 +224,49 @@ function dateYear(){return numeric(date(today()).split('/')[0])+1}
 document.addEventListener('focusin',e=>{if(e.target.hasAttribute('data-number'))e.target.value=e.target.value.replace(/[٬,]/g,'')})
 document.addEventListener('focusout',e=>{if(e.target.hasAttribute('data-number')){let n=numeric(e.target.value);if(Number.isFinite(n))e.target.value=num(n)}})
 const kv=(p)=>`<dl>${p.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${show(v)}</dd></div>`).join('')}</dl>`
-const peerNote='مبنای مقایسه، حداقل دو آگهی تأییدشدهٔ ۳۰ روز اخیر با مدل، تیپ، گیربکس و بدنهٔ یکسان، حداکثر یک سال و ۳۰ هزار کیلومتر اختلاف است. قیمت بیش از ۱۰٪ بالاتر از میانه، نامناسب و عمر ۱۴ روز به بالا، قدیمی محسوب می‌شود. این معیارها برای غربال اولیه‌اند.'
-const fieldsOf=a=>[['سال ساخت',fa(a.year)],['مبلغ آگهی',amount(a.listedPrice)],['قیمت نقدی',amount(a.price)],['قیمت قبلی',a.previous?amount(a.previous):'—'],['کاهش قیمت',delta(a)>0?amount(delta(a)):'—'],['کارکرد',a.km==null?null:num(a.km)+' کیلومتر'],['رنگ',a.color],['گیربکس',a.gear],['بدنه',a.body],['فنی',a.tech],['مدارک',a.docs],['اعتبار',a.verified?'تأییدشده':'تأیید نشده'],['نوع فروش',a.terms==null?'تأیید نشده':a.terms?'اقساطی':'نقدی'],['پیش‌پرداخت',a.terms?amount(a.down):'—'],['مبلغ هر قسط',a.terms?amount(a.each):'—'],['تعداد اقساط',a.terms?num(a.count):'—'],['فاصلهٔ اقساط',a.terms?num(a.interval)+' ماه':'—'],['جمع پرداخت',a.terms?amount(total(a)):amount(a.price)],['اختلاف با نقد',total(a)&&a.price?amount(total(a)-a.price):'—'],['شرایط',a.conditions||'—'],['محله',a.area],['منبع',a.source],['دسته',a.category],['انتشار',date(a.posted)],['تمدید',date(a.renewed)||'—'],['تغییر قیمت',date(a.changed)||'—']]
+const peerNote='همتاها از نظر تیپ، سال، گیربکس و بدنه یکسان‌اند و حداکثر ۱۰ هزار کیلومتر اختلاف دارند. نمونه‌های نزدیک در قیمت‌گذاری دخالت ندارند.'
+const cleanNotes=a=>/^شاسی‌ها |^قیمت پایه|^قیمت روی کارت/.test(a.notes)?'':a.notes
+function when(a){return a.posted?[date(a.posted),fa(a.postedTime)].filter(Boolean).join(' • '):a.timeText|| (a.ageHint!=null?'حدود '+num(a.ageHint)+' روز پیش':'')}
+const fieldsOf=a=>[['مبلغ آگهی',asking(a)?amount(asking(a)):''],['سال ساخت',fa(a.year)],['کارکرد',a.km==null?'':num(a.km)+' کیلومتر'],['رنگ',a.color],['گیربکس',a.gear],['بدنه',a.body],['موتور',a.tech],['شاسی',a.chassis||a.notes?.match(/^شاسی‌ها ([^•]+)/)?.[1]],['نوع فروش',a.saleType||(a.terms===false?'نقدی':'')],['محله',a.area],['منبع',a.source],[a.posted?'انتشار':'زمان درج‌شده در دیوار',when(a)],['آخرین به‌روزرسانی',a.updatedText],['تمدید',date(a.renewed)],['نردبان',date(a.boosted)],['قیمت قبلی',delta(a)?amount(a.previous):''],['کاهش قیمت',delta(a)>0?amount(delta(a)):''],['تغییر قیمت',date(a.changed)]]
+
 function gallery(a){
  let photos=(a.photos||[]).map(approvedImage).filter(Boolean)
  if(!a.photo&&!photos.length)return ''
  return `<div class="gallery"><div class="visual">${img(a)}</div>${photos.slice(1).map(src=>`<div class="visual"><img loading="lazy" alt="عکس دیگر همین خودرو" src="${esc(src)}"></div>`).join('')}</div>`
 }
-function detail(a){
- const s=stats(a)
- dialog(title(a)+'  '+fa(a.year),`<div class="row"><div>${badge(a)} ${a.demo?' • دیوار':''} ${a.verified?'':' • تأیید نشده'}</div>${book(a)}</div>
- ${gallery(a)}<div class="row wraplinks">${link(a.url,'مشاهدهٔ آگهی اصلی')}${a.demo?btn('edit','ثبت در آگهی‌های من','Plus','btn primary',a.id):''}</div>
- <p>${esc(s.reason)}</p><div class="tags">${s.alerts.map(x=>`<small>${esc(x)}</small>`).join('')}</div>
- <h3>قیمت و فرصت مذاکره</h3>
- ${kv([['مبلغ آگهی',amount(a.listedPrice)],['قیمت نقدی',amount(a.price)],['میانهٔ مشابه‌ها',s.median?amount(s.median):'دادهٔ ناکافی']])}
- <p class="hint">${esc(s.negotiate)}</p>
- <details open><summary>خودروهای مشابه (${num(s.peers.length)})</summary><p class="hint">${peerNote}</p>
- ${s.peers.map(b=>btn('detail',`<span>${esc(title(b))} • ${fa(b.year)} • ${num(b.km)} کیلومتر</span><strong>${amount(b.price)}</strong>`,null,'peer',b.id)).join('')}
- ${s.peers.length?btn('similar','مقایسه با مشابه‌ها','ArrowLeftRight','text',a.id):''}</details>
- <details><summary>مشخصات، مدارک و شرایط فروش</summary>${kv(fieldsOf(a))}<p class="hint">${esc(a.notes)}</p></details>
+function detail(a,review=null,warning=''){
+ const s=assess(a,db())
+ const peers=(rows,label)=>rows.length?`<details><summary>${label} (${num(rows.length)})</summary>${rows.map(b=>`<div class="peer"><span>${link(b.url,title(b))||esc(title(b))} • ${fa(b.year)} • ${num(b.km)} کیلومتر</span><b>${amount(asking(b))}</b></div>`).join('')}</details>`:''
+ const local=lookup(a.id)
+ dialog(title(a)+' '+fa(a.year),`<div class="row"><strong class="cost">${amount(asking(a))}</strong>${local?book(a):''}</div>
+ ${gallery(a)}
+ ${warning?`<p class="hint">${esc(warning)}</p>`:''}
+ <div class="row wraplinks">${link(a.url,'اصل آگهی')}${!hosted&&publicUrl(a)?link(privateSite+'/?open=car&q='+publicUrl(a).split('/').pop(),'جزئیات زنده'):''}<b>امتیاز اولیه ${num(s.points)} از ۱۰۰</b></div>
+ <p><strong>${esc(s.grade===2?'نامناسب':s.grade===0?s.label:'بررسی بیشتر')}</strong> • ${esc(s.reason)}</p>
+ ${s.median?kv([['قیمت میانی همتاها',amount(s.median)]]):''}
+ ${s.negotiate?'<p>'+esc(s.negotiate)+'</p>':''}
+ <div class="tags">${s.alerts.map(x=>'<small>'+esc(x)+'</small>').join('')}</div>
+ ${peers(s.peers,'همتاهای مستقیم')}${peers(s.near,'نمونه‌های نزدیک • خارج از محاسبه')}
+ <details><summary>امتیاز چطور محاسبه شد؟</summary>${kv(Object.entries(s.parts).map(([k,v],i)=>[k,num(v)+' از '+num([35,20,15,15,10,5][i])]))}
+ <p class="hint">${peerNote} قیمت میانی آگهی‌ها جایگزین تقریبی ارزش فروش سریع است. نقدشوندگی براساس تعداد همتا، کارکرد نسبت به همتاها و سایر امتیازها از مشخصات آگهی برآورد می‌شوند. کمتر از ۴ همتا برای نتیجه‌گیری کافی نیست. امتیاز قیمت و کارکرد بدون مقایسه منظور نمی‌شود.</p></details>
+ <h3>مشخصات خودرو</h3>${kv(fieldsOf(a).slice(1).filter(([,v])=>v))}
+ ${a.description?'<h3>توضیحات آگهی</h3><p dir="auto" style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(a.description)+'</p>':''}
+ ${cleanNotes(a)?'<p>'+esc(cleanNotes(a))+'</p>':''}
  ${link(a.receipt,'پیام کانال')}
- <div class="end">${btn('edit',a.demo?'ثبت در آگهی‌های من':'ویرایش','Pencil','btn primary',a.id)+btn('post','پیش‌نمایش کانال','Send','btn',a.id)+ib('delete','حذف آگهی','Trash2',a.id,'danger')}</div>`,true)
+ <div class="end">${publicUrl(a)&&!a.receipt?'<button class="btn primary" id="reviewPost">انتشار در کانال</button>':''}<button class="btn" id="storeCar">${local&&!a.demo?'ویرایش':'ثبت در آگهی‌های من'}</button>${local?ib('delete','حذف آگهی','Trash2',a.id,'danger'):''}</div>`,true)
+ $('#storeCar').onclick=()=>local&&!a.demo?edit(a):take({...a,demo:false})
+ if($('#reviewPost'))$('#reviewPost').onclick=()=>review?preview(review):inspect(a,true)
 }
+
 function compare(){
  const list=picked.map(lookup).filter(Boolean)
  app.innerHTML=`<div class="top row"><div class="title"><h1>مقایسهٔ خودروها</h1><span class="sample">${demo?'رصد دیوار':'شخصی'}</span></div><div class="actions">${btn('home','انتخاب خودرو','Plus','btn primary')+btn('export','خروجی CSV','Download','btn')}</div></div>`+
  (list.length?`<p class="hint">${list.length<2?'برای مقایسه یک خودروی دیگر انتخاب کنید. ':''}${peerNote}</p><div class="table cmp"><table><thead><tr><th>شاخص</th>${list.map(a=>`<th>${btn('detail',esc(title(a)),null,'text',a.id)}${ib('remove','حذف از مقایسه','X',a.id)}</th>`).join('')}</tr></thead><tbody>
- ${[['جمع‌بندی',a=>badge(a)],['دلیل',a=>esc(stats(a).reason)],['میانهٔ مشابه',a=>stats(a).median?amount(stats(a).median):'دادهٔ ناکافی'],['فرصت مذاکره',a=>esc(stats(a).negotiate)],['هشدار',a=>esc(stats(a).alerts.join('، ')||'—')],...fieldsOf(list[0]).map(([k],i)=>[k,a=>show(fieldsOf(a)[i][1])])].map(([k,fn])=>`<tr><th>${k}</th>${list.map(a=>`<td>${fn(a)}</td>`).join('')}</tr>`).join('')}
+ ${[['جمع‌بندی',a=>badge(a)],['دلیل',a=>esc(stats(a).reason)],['امتیاز اولیه',a=>num(stats(a).points)+' از ۱۰۰'],['قیمت میانی همتاها',a=>stats(a).median?amount(stats(a).median):'—'],['فرصت مذاکره',a=>esc(stats(a).negotiate)],['هشدار',a=>esc(stats(a).alerts.join('، ')||'—')],...fieldsOf(list[0]).filter(([,v],i)=>list.some(a=>fieldsOf(a)[i][1])).map(([k])=>[k,a=>esc(new Map(fieldsOf(a)).get(k)||'—')])].map(([k,fn])=>`<tr><th>${k}</th>${list.map(a=>`<td>${fn(a)}</td>`).join('')}</tr>`).join('')}
  </tbody></table></div>`:empty('تا چهار خودرو را برای مقایسه انتخاب کنید','ArrowLeftRight',btn('home','انتخاب از آگهی‌ها',null,'btn')))
 }
 
-
-let access=null,connection=null,sourceName='',collage='',busyPost=false
+let access=null,connection=null,sourceName='',busyPost=false
 
 const privateSite='https://shekar-mashhad-garage.alirmzzz.chatgpt.site'
 const hosted=location.origin===privateSite||document.documentElement.dataset.hosted==='1'
@@ -302,7 +303,7 @@ function drawScan(){
  ${stats?`<p class="huntdiff">${num(rows.length)} گزینهٔ ارزنده • ${num(duplicates)} تکراری</p><p class="hint">${stats}</p>`:''}
  ${error?`<p class="huntwarn">${esc(error)}</p>`:''}
  ${!busy&&!error&&!rows.length?'<p>بین آگهی‌های بررسی‌شده گزینهٔ تازه‌ای با معیارهای ارزندگی پیدا نشد.</p>':''}
- <p class="hint">حداقل ۲٪ زیر میانگین دو یا چند مشابه هم‌مدل، هم‌سال و هم‌گیربکس • اختلاف کارکرد تا ۱۰ هزار کیلومتر • سلامت و قیمت تأیید نشده</p>
+ <p class="hint">غربال پایش • حداقل ۲٪ زیر میانگین دو یا چند مشابه هم‌مدل، هم‌سال و هم‌گیربکس • اختلاف کارکرد تا ۱۰ هزار کیلومتر</p>
  <details><summary>جزئیات بررسی هر مدل</summary><p class="hint">${scanPolicy} بازهٔ آگهی‌ها برای ۲۰۷ و دنا ۱۴ روز و برای J7 و کوییک ۶ روز است.</p>
  ${kv(scanModels.map(([,label],i)=>{
    const r=checks[i]
@@ -342,8 +343,8 @@ async function scanFleet(){
 }
 function bindHuntCards(box,rows){
  box.querySelectorAll('[data-hunt-index]').forEach(b=>b.onclick=()=>{
-  const {peers,average,warnings,discount,...row}=rows[+b.dataset.huntIndex]
-  take({...row,source:'دیوار',terms:null,imported:true,verified:false})
+  inspect(rows[+b.dataset.huntIndex])
+
  })
 }
 function startHunt(run){
@@ -393,7 +394,7 @@ function huntPanel(){
    <p class="hint">${scanCoverage([result])}</p>
    <details><summary>روش بررسی</summary><p class="hint">${scanPolicy}</p></details>
    ${result.remaining>0||scanPause(result.cooldownUntil)?`<p class="huntwarn">پایش ناقص • ${scanPause(result.cooldownUntil)||'بخشی از آگهی‌ها بررسی نشد.'}</p>`:''}
-   <p class="hint">${num(result.eligible)} آگهی واجد شرایط مقایسه • قیمت و وضعیت خودرو تأیید نشده</p>
+   <p class="hint">${num(result.eligible)} آگهی واجد شرایط مقایسه</p>
    ${rows.length?rows.map(huntCard).join(''):'<p>بین موارد بررسی‌شده گزینه‌ای با این معیارها پیدا نشد.</p>'}
    ${why.length?`<details ${rows.length?'':'open'}><summary>دلایل کنار گذاشتن آگهی‌ها</summary>${kv(why.map(([reason,n])=>[reason,num(n)]))}</details>`:''}`
    bindHuntCards(box,rows)
@@ -406,9 +407,9 @@ function huntCard(a,i){
  return `<article class="panel huntcard"><div class="peer remote">
  <div class="visual">${img(a)}</div><div class="remoteinfo"><strong>${esc(a.title||title(a))}</strong>
  <p>${esc([a.area,a.color,fa(a.year),num(a.km)+' کیلومتر',date(a.posted)].filter(Boolean).join(' • '))}</p>
- <b>${amount(a.listedPrice)}</b> • تأیید نشده
+ <b>${amount(a.listedPrice)}</b>
  <p class="huntdiff">${num(a.discount)}٪ زیر میانگین ${num(a.peers.length)} آگهی مشابه (${amount(Math.round(a.average))})</p></div>
- <div class="actions">${link(a.url,'اصل آگهی')}<button type="button" class="btn primary" data-hunt-index="${i}">بررسی و ثبت</button></div></div>
+ <div class="actions">${link(a.url,'اصل آگهی')}<button type="button" class="btn primary" data-hunt-index="${i}">جزئیات و انتشار</button></div></div>
  ${(a.warnings||[]).map(w=>`<p class="huntwarn">${esc(w)}</p>`).join('')}
  <details><summary>مشاهدهٔ آگهی‌های مشابه</summary>${a.peers.map(p=>`<div class="peer">${link(p.url,p.title||title(p))}<span>${num(p.km)} کیلومتر • ${date(p.posted)||'تاریخ نامشخص'}</span><b>${amount(asking(p))}</b></div>`).join('')}</details></article>`
 }
@@ -528,7 +529,7 @@ async function connect(auth){
 }
 function showRemote(){
  if(!sourceName||!$('#remote'))return
- $('#remote').innerHTML=`<h3>${esc(sourceName)} • ${num(remoteRows.length)} آگهی</h3><p class="hint">ورودی‌ها تأیید نشده‌اند. مبلغ آگهی ممکن است با قیمت نقدی تفاوت داشته باشد.</p>`+remoteRows.map((a,j)=>`<div class="peer remote"><div class="visual">${img(a)}</div><div class="remoteinfo"><strong>${esc(a.title||title(a))}</strong><p>${esc(fa(a.year))} • ${esc(a.area)} • ${amount(asking(a))}</p>${link(a.url,'اصل آگهی')} ${link(a.channelUrl!==a.url?a.channelUrl:'','پیام کانال')}</div><div class="actions">${a.token&&publicUrl(a)?btn('fetchOne','مشخصات و عکس‌ها','Eye','btn',j):''}${btn('take',mine.some(x=>same(x,a))?'تطبیق با قبلی':'بررسی و ثبت','Plus','btn primary',j)}</div></div>`).join('')
+ $('#remote').innerHTML=`<h3>${esc(sourceName)} • ${num(remoteRows.length)} آگهی</h3><p class="hint">مبالغ به تومان‌اند.</p>`+remoteRows.map((a,j)=>`<div class="peer remote"><div class="visual">${img(a)}</div><div class="remoteinfo"><strong>${esc(a.title||title(a))}</strong><p>${esc(fa(a.year))} • ${esc(a.area)} • ${amount(asking(a))}</p>${link(a.url,'اصل آگهی')} ${link(a.channelUrl!==a.url?a.channelUrl:'','پیام کانال')}</div><div class="actions">${a.token&&publicUrl(a)?btn('fetchOne','مشخصات و عکس‌ها','Eye','btn',j):''}${btn('take',mine.some(x=>same(x,a))?'تطبیق با قبلی':'بررسی و ثبت','Plus','btn primary',j)}</div></div>`).join('')
 }
 async function feed(type,data={}){
  if(!access&&!hosted)return openPrivate(type,data.query)
@@ -547,50 +548,55 @@ async function feed(type,data={}){
 function take(r){
  let old=mine.find(a=>same(a,r))
  if(!old)return edit(r,true)
- dialog('آگهی قبلاً ثبت شده',`<h3>${esc(title(old))}</h3>${kv([['قیمت ذخیره‌شده',amount(asking(old))],['قیمت جدید',amount(asking(r))]])}<p class="hint">تغییر قیمت را در فرم بررسی و ذخیره کنید. تأیید مجدد لازم است.</p><div class="end">${btn('sync','بازبینی تغییرات','Pencil','btn primary')+btn('close','انصراف',null,'btn')}</div>`)
- $('[data-act="sync"]').onclick=()=>edit({...old,verified:false,imported:r.imported||old.imported,source:r.imported?'دیوار':old.source,previous:r.price&&r.price!==old.price?old.price:old.previous,price:r.price||old.price,changed:r.price&&r.price!==old.price?today():old.changed,renewed:r.renewed||old.renewed,listedPrice:r.listedPrice??old.listedPrice,photos:r.photos?.length?r.photos:old.photos})
+ dialog('آگهی قبلاً ثبت شده',`<h3>${esc(title(old))}</h3>${kv([['قیمت ذخیره‌شده',amount(asking(old))],['قیمت جدید',amount(asking(r))]])}<p class="hint">تغییر قیمت را در فرم بررسی و ذخیره کنید. </p><div class="end">${btn('sync','بازبینی تغییرات','Pencil','btn primary')+btn('close','انصراف',null,'btn')}</div>`)
+ $('[data-act="sync"]').onclick=()=>edit({...old,...r,id:old.id,demo:false,notes:old.notes,previous:asking(r)&&asking(r)!==asking(old)?asking(old):old.previous,changed:asking(r)&&asking(r)!==asking(old)?today():old.changed,listedPrice:asking(r)||asking(old),book:old.book,receipt:old.receipt})
 }
-async function montage(files){
- if(files.length!==4||new Set(files.map(x=>x.name+x.size+x.lastModified)).size!==4)throw Error('چهار عکس متفاوت از همان خودرو انتخاب کنید.')
- const cv=document.createElement('canvas'),ctx=cv.getContext('2d')
- cv.width=1200;cv.height=900;ctx.fillStyle='#fff';ctx.fillRect(0,0,1200,900)
- for(let [i,f] of files.entries()){
- const im=new Image();im.src=await compress(f);await im.decode()
- const scale=Math.min(594/im.width,444/im.height),w=im.width*scale,h=im.height*scale
- ctx.drawImage(im,(i%2)*600+(600-w)/2,Math.floor(i/2)*450+(450-h)/2,w,h)
+async function inspect(a,send=false){
+ const token=publicUrl(a).split('/').pop()
+ if(!token)return send?toast('لینک آگهی دیوار را وارد کنید.'):detail(a)
+ if(!hosted){
+  if(send)return openPrivate('review',token)
+  return detail(a)
  }
- return cv.toDataURL('image/jpeg',.86)
-}
-function post(a){
- collage=''
- const s=stats(a),can=!a.demo&&a.imported&&a.source==='دیوار'&&publicUrl(a)&&s.grade===0&&a.verified&&!a.receipt
- const listing=Object.fromEntries(['token','url','model','trim','year','km','color','area','price','body','tech','docs','verified','score','posted','repost','imported','source'].map(k=>[k,a[k]]))
- listing.reason=s.reason;listing.verdict=grades[s.grade]
- const caption=(a.demo?'رصد دیوار • غیرقابل انتشار\n':!can?'پیش‌نویس • غیرقابل انتشار\n':'')+formatPost(listing)
- dialog('پیش‌نمایش کانال',`<p>شکار خودرو مشهد • <bdi>${CHANNEL}</bdi></p>
- <pre>${esc(caption)}</pre>
- ${!can?`<p class="notice">${a.receipt?'این آگهی قبلاً منتشر شده است.':'انتشار فقط برای آگهی تأییدشدهٔ ورودی MCP دیوار با نتیجهٔ «ارزش بررسی» فعال است.'}</p>`:!connection?.telegram?.canPost?`<p class="notice">مجوز انتشار ربات تأیید نشده است.</p>${btn('page','بررسی اتصالات','Cable','btn','links')}`:`<form id="publish"><label class="field">چهار عکس با پلاک پوشیده از روبه‌رو، پهلو، پشت و زاویهٔ سه‌ربع<input type="file" id="collage" accept="image/*" required multiple></label><img id="proof" hidden alt="قاب چهار عکس"><label class="check"><input type="checkbox" required>متن، مقصد، یکسان بودن خودرو و پوشاندن پلاک‌ها را بررسی کردم و انتشار همین آگهی را تأیید می‌کنم.</label><div class="end">${submit('انتشار در کانال','Send')+btn('close','انصراف',null,'btn')}</div></form>`}
- ${can?btn('copy','کپی متن','Copy','text'):''}`,true)
- if(!$('#publish'))return
- const proof=$('#proof')
- let seq=0
- $('#collage').onchange=async e=>{
- let n=++seq;proof.hidden=true;collage=''
- try{let blob=await montage([...e.target.files]);if(seq!==n||!proof.isConnected)return;collage=blob;proof.src=collage;proof.hidden=false}
- catch(err){toast(err.message)}
- }
- $('#publish').onsubmit=async e=>{
- e.preventDefault()
- if(busyPost||!collage)return toast('تا آماده شدن قاب چهار عکس صبر کنید.')
- busyPost=true;let b=e.target.querySelector('button');b.disabled=true;b.textContent='در حال ارسال…'
+ dialog('دریافت از دیوار','<p id="waiting">در حال بررسی مشخصات و همتاهای مشهد…</p>')
+ const waiting=$('#waiting')
  try{
- const receipt=await call('publish',{listing,caption,collage,confirmed:true})
- if(!receipt?.message_id||!url(receipt.url))throw Error('رسید معتبر دریافت نشد. کانال را بررسی کنید.')
- update(mine.map(x=>x.id===a.id?{...x,receipt:receipt.url}:x),false);dialog('پیام منتشر شد',link(receipt.url,'مشاهدهٔ پیام')+`<p>${esc(receipt.warning)}</p>`)
- }catch(err){toast(err.message);b.textContent='پیش از تلاش مجدد، کانال را بررسی کنید.'}
- finally{busyPost=false}
+  const review=await botAction('inspect',{token})
+  if(!waiting.isConnected||!pop.open)return
+  const fresh=review.listing
+  const updated={...a,...fresh,id:a.id||fresh.id,trim:'',photo:'',demo:a.demo,notes:cleanNotes(a),posted:fresh.posted||a.posted,renewed:fresh.renewed||a.renewed,boosted:fresh.boosted||a.boosted}
+  if(asking(a)&&asking(fresh)&&asking(a)!==asking(fresh)){updated.previous=asking(a);updated.changed=fresh.changed||today()}
+  if(send)return preview(review)
+  detail(updated,review)
+ }catch(e){
+  if(waiting.isConnected&&pop.open){
+   if(a.model&&!send)detail(a,null,'نسخهٔ ذخیره‌شده • '+e.message)
+   else dialog('دریافت آگهی',esc(e.message)+' '+link(a.url,'اصل آگهی'))
+  }
  }
 }
+function preview(review){
+ const {listing,caption,photos,blocked}=review
+ dialog('انتشار در کانال',`<bdi>${CHANNEL}</bdi>${gallery({photos})}<pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(caption)}</pre>
+ ${blocked?'<p class="notice">'+esc(blocked)+'</p>':`<form id="publish"><label class="check"><input type="checkbox" required>عکس‌ها، متن و مقصد را بررسی کردم.</label><div class="end">${submit('تأیید و ارسال به کانال','Send')+btn('close','انصراف',null,'btn')}</div></form>`}
+ ${btn('copy','کپی متن','Copy','text')}`,true)
+ if(blocked)return
+ $('#publish').onsubmit=async e=>{
+  e.preventDefault()
+  if(busyPost)return
+  busyPost=true
+  const button=e.target.querySelector('button')
+  button.disabled=true;button.textContent='در حال ارسال…'
+  try{
+   const r=await botAction('confirm',{token:listing.token,caption,photos,confirmed:true})
+   if(!r.message_id||!url(r.url))throw Error('رسید دریافت نشد. کانال را بررسی کنید.')
+   if(mine.some(x=>same(x,listing)))update(mine.map(x=>same(x,listing)?{...x,receipt:r.url}:x),false)
+   dialog('پیام منتشر شد',link(r.url,'مشاهدهٔ پیام در کانال')+'<p>'+esc(r.warning)+'</p>')
+  }catch(err){toast(err.message);button.textContent='پیش از تلاش مجدد، کانال را بررسی کنید.'}
+  finally{busyPost=false}
+ }
+}
+
 function download(file,data,type){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=file;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
@@ -646,9 +652,9 @@ document.addEventListener('click',async e=>{
  case 'reset':close();reset();render();break
  case 'add':edit();break
  case 'edit':a.demo?take({...a,demo:false}):edit(a);break
- case 'detail':detail(a);break
+ case 'detail':inspect(a);break
  case 'book':if(update(db().map(x=>x.id===id?{...x,book:!x.book}:x))){render();if(pop.open)detail(lookup(id))}break
- case 'options':dialog(title(a),`<div class="menu">${btn('detail','جزئیات و مذاکره','Eye','',id)+btn('edit',a.demo?'ثبت در آگهی‌های من':'ویرایش آگهی','Pencil','',id)+btn('post','پیش‌نمایش کانال','Send','',id)+btn('delete','حذف آگهی','Trash2','danger',id)}</div>`);break
+ case 'options':dialog(title(a),`<div class="menu">${btn('detail','جزئیات و مذاکره','Eye','',id)+btn('edit',a.demo?'ثبت در آگهی‌های من':'ویرایش آگهی','Pencil','',id)+btn('post','انتشار در کانال','Send','',id)+btn('delete','حذف آگهی','Trash2','danger',id)}</div>`);break
  case 'delete':dialog('حذف آگهی',`<p>«${esc(title(a))}» از این مرورگر حذف شود؟</p><div class="end">${btn('erase','حذف','Trash2','btn danger',id)+btn('close','انصراف',null,'btn')}</div>`);break
  case 'erase':if(update(db().filter(x=>x.id!==id))){picked=picked.filter(k=>k!==id);close();render();toast('آگهی حذف شد.')}break
  case 'remove':pick(id);compare();break
@@ -670,14 +676,13 @@ document.addEventListener('click',async e=>{
  case 'refresh':connect(access);break
  case 'disconnect':access=null;connection=null;remoteRows=[];sourceName='';connections();break
  case 'previous':showRemote();break
- case 'fetchOne':feed('detail',{token:remoteRows[+id].token});break
- case 'take':take(remoteRows[+id]);break
- case 'post':if(hosted&&!access&&!connection){await authorize();if(!lookup(id))break}post(a);break
+ case 'fetchOne':inspect(remoteRows[+id]);break
+ case 'take':{let r=remoteRows[+id];if(publicUrl(r)&&hosted)inspect(r);else take(r);break}
+ case 'post':inspect(a,true);break
  case 'copy':try{await navigator.clipboard.writeText($('pre').textContent);toast('متن کپی شد.')}catch{toast('متن را انتخاب و کپی کنید.')}break
  }
 })
 render()
-
 
 const params=new URLSearchParams(location.search),route=params.get('open')
 if(hosted&&['search','bot','channel','links'].includes(route)){
@@ -688,3 +693,4 @@ if(hosted&&['search','bot','channel','links'].includes(route)){
 }
 if(hosted&&['hunt','manage'].includes(route))startHunt(route==='hunt')
 if(hosted&&route==='scan')scanFleet()
+if(hosted&&['car','review'].includes(route)&&/^[a-zA-Z0-9_-]{6,16}$/.test(params.get('q')||''))inspect({url:'https://divar.ir/v/'+params.get('q')},route==='review')

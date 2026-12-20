@@ -1,3 +1,4 @@
+import {valueScore,matchCars} from './value.js?v=f40838a914'
 export const fa=v=>String(v??'').replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d])
 export const latin=v=>String(v??'').replace(/[۰-۹٠-٩]/g,d=>d.charCodeAt(0)&15)
 export const norm=v=>latin(v).toLowerCase().replace(/ك/g,'ک').replace(/[يى]/g,'ی').replace(/پژو\s*/g,'پژو ').replace(/کی[\s‌]*ام[\s‌]*سی/g,'kmc').replace(/جی\s*(سون|7)/g,'j7').replace(/کوییک/g,'کوئیک').replace(/[\s‌ـ،.,\-_\u064b-\u065f]/g,'')
@@ -19,7 +20,7 @@ export function iso(s){
  for(let k=-2;k<=2;k++){const a=new Date(mid+k*86400000);if(latin(cal.format(a))===want)return a.toISOString().slice(0,10)}
  return false
 }
-export const grades=['ارزش بررسی','نیازمند مدرک','نامناسب']
+export const grades=['ارزش بررسی','بررسی بیشتر','نامناسب']
 export const title=a=>[a.model,a.trim].filter(Boolean).join(' ')||a.title
 export function nameId(a){return norm(a.model)+'|'+norm(a.trim)+'|'+norm(a.gear)}
 export function code(a){const u=String(a.url||'').split(/[?#]/)[0].replace(/\/$/,'');return /^https:\/\/(?:www\.)?divar\.ir\/v\//.test(u)?'divar/'+u.split('/').pop():u||a.token||''}
@@ -27,42 +28,30 @@ export function same(a,b){
  return !!((code(a)&&code(a)===code(b))||(a.url&&b.url&&a.url.split(/[?#]/)[0]===b.url.split(/[?#]/)[0]))
 }
 export const age=(a,now=today())=>a.posted?Math.floor((Date.parse(now)-Date.parse(a.posted))/86400000):null
-export const delta=a=>a.previous&&a.price?a.previous-a.price:0
-const clear=a=>a.verified===true&&a.docs==='کامل'&&a.tech==='سالم'&&!!a.body&&a.body!=='آسیب شاسی'&&a.km!=null&&a.price>0&&a.year&&a.gear&&a.model
+export const delta=a=>a.previous&&(a.listedPrice||a.price)?a.previous-(a.listedPrice||a.price):0
 export const total=a=>a.terms&&a.down!=null&&a.count&&a.each?a.down+a.count*a.each:null
 export function assess(a,all,now=today()){
  const group=all.filter(b=>a.id!==b.id&&!!b.demo===!!a.demo)
  const repeat=!!a.repost||group.some(b=>same(a,b)||a.km>0&&a.km===b.km&&a.year===b.year&&a.color&&a.color===b.color&&a.area&&a.area===b.area&&nameId(a)===nameId(b))
  const days=age(a,now)
- const alerts=[days>=14&&'قدیمی • '+number(days)+' روز',repeat&&(a.repost?'بازنشرشده':'احتمال بازنشر'),a.boosted&&'نردبان '+date(a.boosted),a.renewed&&'تمدید '+date(a.renewed),!a.verified&&'تأیید نشده',!a.posted&&'تاریخ نامشخص'].filter(Boolean)
- const ident=nameId(a),peers=group.filter(b=>a.model&&a.year&&a.km!=null&&a.gear&&a.body&&clear(b)&&!same(a,b)&&!b.repost&&b.category!=='بایگانی'&&Math.abs(+a.year-b.year)<=1&&Math.abs(a.km-b.km)<=30000&&a.body===b.body&&b.posted&&age(b,now)>=0&&age(b,now)<=30&&ident===nameId(b))
- .filter((b,i,rows)=>!rows.slice(0,i).some(c=>same(b,c)||(b.km>0&&b.km===c.km&&b.color===c.color&&b.year===c.year&&b.area===c.area)))
- .sort((x,y)=>x.price-y.price)
- const n=peers.length,median=n<2?null:(peers[Math.floor(n/2)].price+peers[Math.floor((n-1)/2)].price)/2
- const diff=median&&a.price?a.price-median:null
- const pct=diff==null?null:diff*100/median
- const critical=a.tech==='ایراد اساسی'||a.docs==='دارای مغایرت'||a.body==='آسیب شاسی'
- let grade=1,reason='وضعیت فنی، بدنه، مشخصات یا مدارک کامل نیست.'
- if(!a.verified)reason='اطلاعات فروشنده هنوز تأیید نشده است.'
- else if(critical){grade=2;reason='ایراد اساسی فنی، آسیب شاسی یا مغایرت مدارک ثبت شده است.'}
- else if(clear(a)){
-   if(a.category==='بایگانی')reason='آگهی بایگانی شده است. موجودی دوباره بررسی شود.'
-   else if(median&&pct>10){grade=2;reason='قیمت بیش از ۱۰٪ بالاتر از میانهٔ موارد مشابه است.'}
-   else if(!median)reason='برای ارزیابی قیمت، حداقل دو آگهی مشابهِ تأییدشده لازم است.'
-   else if(!a.posted||days>=14||repeat)reason='موجودی و قیمت روز را دوباره از فروشنده بپرسید.'
-   else if(a.terms&&!total(a))reason='شرایط اقساط ناقص است.'
-   else {grade=0;reason=(diff===0?'هم‌قیمت با میانه':number(Math.abs(pct))+'٪ '+(diff<0?'پایین‌تر':'بالاتر')+' از میانه')+' بر اساس '+number(n)+' آگهی مشابه با مدارک کامل.'}
- }
- let negotiate=[]
- if(diff>0)negotiate.push('فاصله تا میانه '+amount(diff)+' است. برای مذاکره قیمت نمونه‌های مشابه را نشان دهید.')
- if(delta(a)>0)negotiate.push('قیمت '+amount(delta(a))+' کم شده است. آخرین قیمت نقدی را بپرسید.')
- if(!negotiate.length)negotiate.push(median?'اختلاف مثبت با میانه ثبت نشده است. هزینه‌های کارشناسی را بررسی کنید.':'برای پیشنهاد قیمت، شواهد کافی ندارید.')
- if(days>=14||repeat)negotiate.push('ماندگاری یا بازنشر به‌تنهایی نشانهٔ ضعف تقاضا نیست.')
- return {peers,median,diff,pct,alerts,grade,reason,repeat,days,negotiate:negotiate.join(' ')}
+ const alerts=[days>=14&&'قدیمی • '+number(days)+' روز',repeat&&(a.repost?'بازنشرشده':'احتمال بازنشر'),a.boosted&&'نردبان '+date(a.boosted),a.renewed&&'تمدید '+date(a.renewed),...(a.flags||[])].filter(Boolean)
+ const {exact:peers,near}=matchCars(a,[...(a.peers||[]),...group],now)
+ const prices=peers.map(x=>x.listedPrice||x.price).sort((a,b)=>a-b),n=prices.length
+ const median=n>=2?(prices[n>>1]+prices[(n-1)>>1])/2:null
+ const price=a.listedPrice||a.price,diff=median&&price?price-median:null
+ const valuation=valueScore(a,peers,median),pct=diff==null?null:-valuation.gap
+ const critical=a.tech==='ایراد اساسی'||a.docs==='دارای مغایرت'||a.body==='آسیب شاسی'||a.terms===true||/اقساط|حواله|قسطی/.test(a.saleType)
+ const grade=critical||pct>10||valuation.label==='رد'?2:!price||!a.posted&&a.ageHint==null||days>=14||repeat||a.flags?.length||a.category==='بایگانی'||n<4||valuation.gap>=13||a.tech!=='سالم'?1:0
+ let reason=diff!=null?(diff===0?'هم‌قیمت':number(Math.abs(pct))+'٪ '+(diff<0?'پایین‌تر':'بالاتر'))+' از قیمت میانی '+number(n)+' خودروی هم‌تیپ و هم‌سال':n?'فقط یک همتای مستقیم پیدا شد.':'برای قیمت‌گذاری به نمونه‌های هم‌تیپ و هم‌سال بیشتری نیاز است.'
+ if(diff===0)reason='برابر با قیمت میانی '+number(n)+' خودروی هم‌تیپ و هم‌سال'
+ if(critical)reason='خارج از معیار خرید نقدی یا دارای ایراد جدی'
+ if(n>=4&&valuation.gap>=13)reason=valuation.label+' • '+reason
+ const negotiate=[diff>0&&'فاصله تا قیمت میانی '+amount(diff),delta(a)>0&&'کاهش ثبت‌شده '+amount(delta(a))].filter(Boolean).join(' • ')
+ return {peers,near,median,diff,pct,alerts,grade,reason,repeat,days,negotiate,...valuation}
 }
 export function matches(a,s,q){
- const price=a.price??a.listedPrice
- let hay=norm([a.title,title(a),a.year,a.color,a.area,'مشهد',a.gear,a.source,a.body,a.tech,a.docs,a.notes,a.terms==null?'تأیید نشده':a.terms?'اقساطی قسطی':'نقدی',a.category,grades[s.grade],...s.alerts,price,a.km,a.url].join(' '))
+ const price=a.listedPrice??a.price
+ let hay=norm([a.title,title(a),a.year,a.color,a.area,'مشهد',a.gear,a.source,a.body,a.tech,a.description,a.notes,a.terms==null?'تأیید نشده':a.terms?'اقساطی قسطی':'نقدی',a.category,grades[s.grade],...s.alerts,price,a.km,a.url].join(' '))
  const query=latin(q).replace(/(زیر|تا|بالای|بیشتر از|کمتر از)\s*([\d.,٫٬]+)\s*(میلیارد|میلیون|تومان)?/g,(_,op,raw,unit)=>{
  let p=Number(raw.replace(/[,٬]/g,'').replace('٫','.'))*(unit==='میلیارد'?1e9:unit==='میلیون'?1e6:1)
  return price&&(op==='تا'?price<=p:op==='بالای'||op==='بیشتر از'?price>p:price<p)?' ':'!نامطابق!'
@@ -290,10 +279,10 @@ export function sample(){return [
   "url": "https://divar.ir/v/wan0rxTU",
   "verified": false
  }
-].map(r=>({...r,photo:'assets/'+r.token+'.webp',id:'divar-'+r.token,price:null,terms:null,category:'در حال بررسی',demo:true,imported:true,verified:false,notes:'قیمت پایهٔ درج‌شده در دیوار. قیمت نقدی و وضعیت خودرو باید بررسی شود.'}))}
+].map(r=>({...r,photo:'assets/'+r.token+'.webp',id:'divar-'+r.token,price:null,terms:null,category:'در حال بررسی',demo:true,imported:true,verified:false,notes:''}))}
 export function csv(rows,all){
- const fields=['نوع داده','خودرو','سال','محله','دسته','منبع','کارکرد','گیربکس','رنگ','مبلغ آگهی تومان','قیمت نقدی تومان','قیمت قبلی','کاهش تومان','تاریخ تغییر','تاریخ انتشار','تمدید','بدنه','فنی','مدارک','نوع فروش','پیش‌پرداخت','تعداد اقساط','مبلغ هر قسط','فاصله ماه','جمع اقساط و پیش','شرایط','اعتبار','ارزیابی','دلیل','تعداد مشابه','میانه تومان','فرصت مذاکره','هشدارها','لینک','یادداشت']
- const out=rows.map(a=>{let s=assess(a,all);return [a.demo?'رصد دیوار':'شخصی',title(a),a.year,a.area,a.category,a.source,a.km,a.gear,a.color,a.listedPrice,a.price,a.previous,Math.max(0,delta(a)),date(a.changed),date(a.posted),date(a.renewed),a.body,a.tech,a.docs,a.terms==null?'تأیید نشده':a.terms?'اقساطی':'نقدی',a.down,a.count,a.each,a.terms?a.interval:null,total(a),a.conditions,a.verified?'تأییدشده':'تأیید نشده',grades[s.grade],s.reason,s.peers.length,s.median,s.negotiate,s.alerts.join('، '),a.url,a.notes]})
+ const fields=['مجموعه','خودرو','سال','محله','منبع','کارکرد','گیربکس','رنگ','مبلغ آگهی (تومان)','قیمت قبلی','کاهش','بدنه','فنی','نوع فروش','انتشار','تمدید','آخرین تغییر','ارزیابی','امتیاز اولیه از ۱۰۰','دلیل','همتا','قیمت میانی','مذاکره','هشدار','نشانی','توضیحات','یادداشت']
+ const out=rows.map(a=>{let s=assess(a,all);return [a.demo?'رصد دیوار':'شخصی',title(a),a.year,a.area,a.source,a.km,a.gear,a.color,a.listedPrice||a.price,a.previous,delta(a)>0?delta(a):'',a.body,a.tech,a.saleType,date(a.posted)||a.timeText,date(a.renewed),date(a.changed),grades[s.grade],s.points,s.reason,s.peers.length,s.median,s.negotiate,s.alerts.join('، '),a.url,a.description,a.notes]})
  const cell=v=>{let t=String(v??'');return '"'+(/^[\s\u200e\u200f]*[=+@-]/.test(t)?"'":'')+t.replaceAll('"','""')+'"'}
  return '\ufeff'+[fields,...out].map(r=>r.map(cell).join(',')).join('\r\n')
 }

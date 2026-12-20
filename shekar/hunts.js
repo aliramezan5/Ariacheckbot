@@ -105,7 +105,7 @@ function draw(){
  const head=add(host,'div')
  add(head,'strong','شکارهای ربات')
  const state=busy?'دریافت از کانال…':failed?(rows.length?'آخرین دریافت • ارتباط قطع است':'کانال در دسترس نیست'):!live?'نمونهٔ ذخیره‌شده':rows.length?'پست‌های کانال':'پستی پیدا نشد'
- add(head,'span',state+' • تأیید نشده').setAttribute('role','status')
+ add(head,'span',state).setAttribute('role','status')
  if(live){
   const b=add(head,'button','تازه‌سازی')
   b.type='button'
