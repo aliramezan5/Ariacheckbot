@@ -119,6 +119,7 @@ function render(){
  <div id="results"></div>
  <footer>${demo?'عکس و مبلغ از همان آگهی در دیوار • رصد ۲۹ آذر ۱۴۰۵ • موجودی و قیمت نقدی تأیید نشده':'اطلاعات در همین مرورگر ذخیره می‌شود.'} ${btn('library',demo?'ورود به داده‌های من':'مدیریت داده‌ها',null,'text')}</footer>`
  results()
+ if(page==='all'&&scanState)drawScan()
  $('#q').oninput=e=>{q=e.target.value;results()}
  $('#sort').onchange=e=>{sort=e.target.value;results()}
 }
@@ -265,8 +266,63 @@ const privateSite='https://shekar-mashhad-garage.alirmzzz.chatgpt.site'
 const hosted=location.origin===privateSite||document.documentElement.dataset.hosted==='1'
 const huntDefaults={query:'کی ام سی J7',maxAge:7,minDiscount:2,minPeers:2,kmTolerance:10000}
 let huntFilters={...huntDefaults,...saved('hunt',{})}
+const scanModels=[['207','۲۰۷'],['dena','دنا'],['j7','J7'],['quick','کوییک']]
+let scanState=null
 function huntBar(){
- return `<div class="huntbar"><div><strong>شکار خودرو در مشهد</strong><p>مقایسهٔ قیمت • ${hosted?esc(huntFilters.query):'ورود به سایت خصوصی'}</p></div><div class="actions">${btn('hunt','شکار یک‌کلیکی','Search','btn primary')+btn('manage','مدیریت MCP','SlidersHorizontal','btn')}</div></div><section id="bot-hunts"></section>`
+ return `<div class="huntbar"><div><strong>شکار خودرو در مشهد</strong><p>۲۰۷، دنا، J7 و کوییک • ${hosted?'بدون انتشار در کانال':'ورود به سایت خصوصی'}</p></div><div class="actions">${btn('scan','پایش ۴ خودرو','Search','btn primary')+btn('hunt','تک‌مدل','','btn')+btn('manage','مدیریت MCP','SlidersHorizontal','btn')}</div></div><section id="scanResults" hidden aria-label="نتایج پایش دستی"></section><section id="bot-hunts"></section>`
+}
+function drawScan(){
+ const box=$('#scanResults'),button=$('[data-act="scan"]')
+ if(!box||!button||!scanState)return
+ const {busy,checks,error,rows,time}=scanState
+ const total=checks.reduce((n,r)=>n+r.scanned,0)
+ const duplicates=checks.reduce((n,r)=>n+r.duplicates,0)
+ button.disabled=busy
+ box.hidden=false
+ const status=busy?'در حال بررسی '+scanModels[checks.length]?.[1]+' • '+num(checks.length)+' از ۴ مدل':(error?'پایش ناقص':'نتیجهٔ پایش')+' • '+time
+ box.innerHTML=`<div class="panel">
+ <h3 role="status" aria-live="polite">${status}</h3>
+ ${busy?`<progress max="4" value="${checks.length}" aria-label="تعداد مدل‌های بررسی‌شده"></progress>`:''}
+ <p class="huntdiff">${num(rows.length)} گزینهٔ ارزنده از ${num(total)} آگهی • ${num(duplicates)} تکراری</p>
+ ${error?`<p class="huntwarn">${esc(error)}</p>`:''}
+ ${!busy&&!error&&!rows.length?'<p>در این نوبت آگهی تازه‌ای با معیارهای ارزندگی پیدا نشد.</p>':''}
+ <p class="hint">حداقل ۲٪ زیر میانگین دو یا چند مشابه هم‌مدل، هم‌سال و هم‌گیربکس • اختلاف کارکرد تا ۱۰ هزار کیلومتر • سلامت و قیمت تأیید نشده</p>
+ <details><summary>جزئیات بررسی هر مدل</summary><p class="hint">حداکثر ۱۲ آگهی در هر مدل • ۲۰۷ و دنا در ۱۴ روز اخیر، J7 و کوییک در ۶ روز اخیر</p>
+ ${kv(checks.map(r=>[r.label,r.error||num(r.scanned)+' بررسی، '+num(r.eligible)+' قابل مقایسه، '+num(r.found)+' پیشنهاد']))}</details>
+ </div>${rows.map(huntCard).join('')}`
+ bindHuntCards(box,rows)
+}
+async function scanFleet(){
+ if(!hosted)return openPrivate('scan')
+ if(scanState?.busy)return
+ const state=scanState={busy:true,checks:[],rows:[],error:'',time:''}
+ drawScan()
+ $('#scanResults')?.scrollIntoView({block:'start'})
+ for(const [model,label] of scanModels){
+  try{
+   const r=await mcp('shekar_preview',{model})
+   if(!Array.isArray(r.listings)||!Number.isInteger(r.scanned)||!Number.isInteger(r.eligible))throw Error('نتیجهٔ پایش معتبر نیست.')
+   const before=state.rows.length
+   for(const a of r.listings)if(a.token&&!state.rows.some(x=>x.token===a.token))state.rows.push(a)
+   state.rows.sort((a,b)=>b.discount-a.discount)
+   state.checks.push({label,scanned:r.scanned,eligible:r.eligible,duplicates:r.duplicates||0,found:state.rows.length-before})
+  }catch(err){
+   const msg=err.message||'خطا در دریافت اطلاعات'
+   state.checks.push({label,scanned:0,duplicates:0,error:msg})
+   state.error=label+' • '+msg
+   if(/429|محدودیت|فاصلهٔ درخواست|کمی صبر|rate limit/i.test(msg))break
+  }
+  if(state.checks.length<scanModels.length)drawScan()
+ }
+ state.busy=false
+ state.time=new Date().toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tehran'})+' تهران'
+ drawScan()
+}
+function bindHuntCards(box,rows){
+ box.querySelectorAll('[data-hunt-index]').forEach(b=>b.onclick=()=>{
+  const {peers,average,warnings,discount,...row}=rows[+b.dataset.huntIndex]
+  take({...row,source:'دیوار',terms:null,imported:true,verified:false})
+ })
 }
 function startHunt(run){
  if(!hosted)return openPrivate(run?'hunt':'manage')
@@ -288,7 +344,7 @@ function huntPanel(){
  ${nf('kmTolerance','اختلاف کارکرد (۱٬۰۰۰ تا ۵۰٬۰۰۰ کیلومتر)',f.kmTolerance,true)}
  ${submit('جست‌وجو در دیوار','Search')}
  </div>
- <p class="hint">آخرین معیارهای جست‌وجو در همین مرورگر برای شکار یک‌کلیکی ذخیره می‌شوند. ${btn('huntReset','بازنشانی معیارها','','text')}</p>
+ <p class="hint">آخرین معیارهای جست‌وجو در همین مرورگر برای جست‌وجوی تک‌مدل ذخیره می‌شوند. ${btn('huntReset','بازنشانی معیارها','','text')}</p>
  </form></section><div id="huntOutput" role="status" aria-live="polite"></div>`
  const form=$('#huntForm'),box=$('#huntOutput'),button=form.querySelector('[type=submit]')
  form.onsubmit=async e=>{
@@ -315,10 +371,7 @@ function huntPanel(){
    <p class="hint">${num(result.eligible)} آگهی واجد شرایط مقایسه • حداکثر ۱۲ آگهی با اولویت کارکرد کمتر از ۲۴ نتیجهٔ اول مشهد • قیمت و وضعیت خودرو تأیید نشده</p>
    ${rows.length?rows.map(huntCard).join(''):'<p>گزینه‌ای با این معیارها پیدا نشد. مدل یا محدودهٔ کارکرد را تغییر دهید.</p>'}
    ${why.length?`<details ${rows.length?'':'open'}><summary>دلایل کنار گذاشتن آگهی‌ها</summary>${kv(why.map(([reason,n])=>[reason,num(n)]))}</details>`:''}`
-   box.querySelectorAll('[data-hunt-index]').forEach(b=>b.onclick=()=>{
-    const {peers,average,warnings,discount,...row}=rows[+b.dataset.huntIndex]
-    take({...row,source:'دیوار',terms:null,imported:true,verified:false})
-   })
+   bindHuntCards(box,rows)
    box.scrollIntoView({block:'start'})
   }catch(err){box.textContent=err.message}
   finally{for(const item of form.elements)item.disabled=false}
@@ -345,6 +398,7 @@ async function cloud(route,payload){
  let res
  try{res=await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',redirect:'error',cache:'no-store',body:JSON.stringify(payload),signal:AbortSignal.timeout(55000)})}
  catch{throw Error('پاسخ سایت نرسید. ورود به حساب و اتصال شبکه را بررسی کنید.')}
+ if(res.status===429)throw Error('محدودیت تعداد درخواست‌ها فعال است. بعداً امتحان کنید.')
  const json=await res.json().catch(()=>null)
  if(!res.ok||!json||json.error)throw Error(typeof json?.error==='string'?json.error:'دریافت از سرویس ناموفق بود. صفحه را دوباره باز کنید.')
  return json
@@ -573,6 +627,7 @@ document.addEventListener('click',async e=>{
  const rows=page==='compare'?picked.map(lookup):visible;if(!rows.length)return toast('آگهی برای خروجی نیست.')
  download('shekar-'+(demo?'divar-':'')+today()+'.csv',csv(rows,db()),'text/csv;charset=utf-8');break}
  case 'backup':download('shekar-'+today()+'.json',JSON.stringify({version:1,rows:mine}),'application/json');break
+ case 'scan':scanFleet();break
  case 'hunt':startHunt(true);break
  case 'manage':startHunt(false);break
  case 'huntModel':$('#huntForm').elements.query.value=id;break
@@ -601,3 +656,4 @@ if(hosted&&['search','bot','channel','links'].includes(route)){
  else if(route==='bot')$('#serverBot')?.scrollIntoView({block:'center'})
 }
 if(hosted&&['hunt','manage'].includes(route))startHunt(route==='hunt')
+if(hosted&&route==='scan')scanFleet()

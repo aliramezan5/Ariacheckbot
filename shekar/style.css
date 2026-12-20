@@ -209,3 +209,53 @@ pre{font:inherit;white-space:pre-wrap;padding:18px;background:#f0f7f5;border-rad
 @media(max-width:1000px){#huntForm .fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:645px){.huntbar{display:block;padding:12px;margin-bottom:14px}.huntbar .actions{margin-top:10px}.huntbar .btn{flex:auto;font-size:.86rem;padding-inline:5px;gap:5px}.huntbar .btn svg{width:17px}#huntForm .fields{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:370px){.huntbar .btn svg{display:none}}
+
+/* The header stays compact when the theme switch and all four model controls are visible. */
+.account #nightMode{width:38px;height:38px;flex:none;border-radius:50%;background:var(--tint);color:var(--deep);border:1px solid transparent}
+.account #nightMode:hover,.account #nightMode:focus-visible{border-color:var(--accent)}
+.huntbar .actions{flex-wrap:wrap}
+@media(min-width:981px) and (max-width:1220px){.account{gap:8px}.bar{gap:12px}nav{gap:12px}}
+@media(min-width:981px) and (max-width:1060px){.account .location{display:none}}
+@media(max-width:415px){.account .location{display:none}.account{gap:6px}}
+@media(max-width:345px){.brand img{width:48px}.brand{font-size:1.13rem}.account{gap:4px}nav button{padding-inline:3px}.tools{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto}.order select{padding-right:7px}.order svg{display:none}.top .actions .btn{font-size:.9rem}.cardfoot{flex-wrap:wrap}}
+
+:root[data-theme=dark]{
+ color-scheme:dark;
+ --bg:#0c1419;--surface:#141f27;--raised:#1d2c34;--input:#0e1920;
+ --ink:#f1f6f7;--secondary:#cbd8dd;--muted:#a3b6c1;--line:#293b46;--edge:#425964;
+ --accent:#60dec2;--deep:#a0f4e0;--tint:#183c3c;--contrast:#052720;
+ --positive:#78e3a9;--negative:#ff968a;--warning:#ffcd83;
+ scrollbar-color:var(--edge) var(--bg)
+}
+:root[data-theme=dark] :is(header,.metric,.card,.table,.panel,.empty,dialog,.dh,.bot-rail a),:root[data-theme=dark] #dock{background-color:var(--surface);box-shadow:0 3px 12px #02090e17}
+:root[data-theme=dark] .brand img{filter:brightness(0) saturate(100%) invert(91%) sepia(15%) saturate(1014%) hue-rotate(105deg)}
+:root[data-theme=dark] :is(nav button,.carname span,.cardfoot span,.spec,.field,.sample){color:var(--secondary)}
+:root[data-theme=dark] :is(.account i,.spec i,.cardfoot i){background:var(--edge)}
+:root[data-theme=dark] nav button.active:after{background:var(--accent)}
+:root[data-theme=dark] :is(nav button.active,nav button:hover,.icon:hover,.avatar,.search .live),:root[data-theme=dark] #botState{color:var(--accent)}
+:root[data-theme=dark] :is(.avatar,.search .live,.icon:hover,.menu button:hover,.bot-rail a:hover,.bot-rail a:focus-visible,.btn:hover,.sample:hover,.on){background-color:var(--tint)}
+:root[data-theme=dark] .dot:after{border-color:var(--surface)}
+:root[data-theme=dark] :is(.icon,.badge){color:var(--ink)}
+:root[data-theme=dark] .icon:hover{color:var(--accent)}
+:root[data-theme=dark] :is(.btn,.sample,.views,.badge,.visual>.icon,th,.finance,pre,tbody tr:hover){background-color:var(--raised)}
+:root[data-theme=dark] :is(.visual,.gallery img,.search,select,.field input,.field select,textarea),:root[data-theme=dark] #dv input{background-color:var(--input)}
+:root[data-theme=dark] select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23cbd8dd' stroke-width='1.8' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
+:root[data-theme=dark] :is(input,textarea)::placeholder{color:#98aeb8}
+:root[data-theme=dark] :is(.btn.primary,.views .active,nav b){background:var(--accent);color:var(--contrast)}
+:root[data-theme=dark] .btn.primary:hover{background:#91f0db;border-color:#91f0db}
+:root[data-theme=dark] .metric span svg,:root[data-theme=dark] .spark{filter:brightness(1.45) saturate(.9)}
+:root[data-theme=dark] :is(.cardfoot,.carname span,th,td){border-color:var(--line)}
+:root[data-theme=dark] .card:hover{border-color:var(--edge);box-shadow:0 8px 26px #0003}
+:root[data-theme=dark] :is(.empty>svg,.fallback){color:var(--muted)}
+:root[data-theme=dark] .visual :is(.badge,.icon){background:#101c24f5;box-shadow:0 2px 6px #0003}
+:root[data-theme=dark] td .badge{background:none}
+:root[data-theme=dark] :is(.c0 svg,.change){color:var(--positive)}
+:root[data-theme=dark] :is(.c1 svg,.huntwarn){color:var(--warning)}
+:root[data-theme=dark] :is(.c2 svg,.change.up,.danger){color:var(--negative)}
+:root[data-theme=dark] :is(.tags small,.notice){color:var(--warning);background:#3a2c1c}
+:root[data-theme=dark] .huntbar{background:linear-gradient(112deg,#152833,#10342f);border-color:#29524e}
+:root[data-theme=dark] dialog{border:1px solid var(--edge);box-shadow:0 24px 80px #0008}
+:root[data-theme=dark] dialog::backdrop{background:#02070bc9}
+:root[data-theme=dark] .end{background:#141f27f7}
+:root[data-theme=dark] #toast{color:var(--contrast);background:var(--deep)}
+:root[data-theme=dark] ::selection{background:#24655f;color:#fff}

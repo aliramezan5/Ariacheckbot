@@ -1,0 +1,9 @@
+#nightMode {position:relative; flex:none; border:1px solid var(--line); background:var(--tint);color:var(--deep);border-radius:50%}
+#nightMode:hover {border-color:var(--accent)}
+#nightMode .dayIcon, :root[data-theme=dark] #nightMode .nightIcon{display:none}
+:root[data-theme=dark] #nightMode .dayIcon{display:block;color:#ffcf77}
+@media(max-width:455px){.themeAccount .location{display:none}}
+.order select,:root[data-theme=dark] select{background-repeat:no-repeat;background-size:18px;background-position:left 8px center}
+#scanResults{scroll-margin-block-start:12px;margin-bottom:18px}
+#scanResults progress{width:100%;height:8px;accent-color:var(--accent)}
+@media(max-width:415px){.order svg{display:none}.order select{padding-right:7px}}
