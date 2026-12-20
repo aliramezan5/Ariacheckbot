@@ -32,7 +32,16 @@ function parseCaption(caption, url, mid, at, source) {
 // Never treat the bot's run clock, message timestamp, or recency in a queue as a listing date.
 export function parseBot(data) {
   const root = data?.result ?? data
-  const rows = Array.isArray(root) ? root : root?.rows ?? root?.listings ?? root?.rechecked ?? root?.items ?? root?.messages
+  const archive = root?.details ?? root?.bama?.details
+  const reviewed = archive && typeof archive === 'object' ? Object.values(archive).filter(r=>r && r.ok!==false && r.active_page!==false && (!r.actual_city||r.actual_city==='مشهد') && (!r.loc||String(r.loc).includes('مشهد'))).map(r=>{
+    const yr=norm(r.year??r.yr??r.model).match(/^(?:1[34]\d{2}|20\d{2})(?=\s|$)/)?.[0]
+    const area=text(r.area||r.loc||r.listed_location).replace(/^.*?مشهد[، ]*(?:خراسان رضوی[، ]*)?/u,'')
+    const gear=text(r.gearbox||r.transmission)
+    return {url:r.url,model:r.trim||r.title||r.source_title,year:yr,km:r.km??r.kilometers,area,color:r.col||r.color,body:r.body,
+      tech:r.engine,gear:(/دنده|دستی/u.test(gear)?'دستی':/اتومات/u.test(gear)?'اتوماتیک':gear),
+      price_toman:integer(r.cash_total_toman),posted:r.published_at_source}
+  }) : undefined
+  const rows = Array.isArray(root) ? root : root?.rows ?? root?.listings ?? root?.rechecked ?? root?.items ?? root?.messages ?? reviewed
   if (!Array.isArray(rows)) fail('خروجی ربات حاوی فهرست آگهی نیست.')
   const out = new Map()
   const labels = {j7:'کی‌ام‌سی J7',kmcj7:'کی‌ام‌سی J7',quik:'کوییک',peugeot207:'پژو ۲۰۷',dena:'دنا'}
@@ -54,7 +63,9 @@ export function parseBot(data) {
     a.color = text(row.color) || a.color
     a.km = integer(row.km ?? row.mileage_km) ?? a.km
     a.year = integer(row.year) ?? a.year
-    a.price = integer(row.price_toman ?? row.price) ?? a.price
+    a.gear = text(row.gear || row.gearbox)
+    a.price = (Object.hasOwn(row,'cash_total_toman') ? integer(row.cash_total_toman) : (row.down_payment_toman || row.base_price_toman) ? null : integer(row.price_toman ?? row.price) ?? a.price)
+    if (!a.price) a.price=null
     a.body = text(row.body_label || row.body)
     a.tech = text(row.tech || row.technical)
     a.posted = /^\d{4}-\d{2}-\d{2}$/.test(row.posted) ? row.posted : null
