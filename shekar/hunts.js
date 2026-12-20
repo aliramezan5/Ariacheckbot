@@ -6,8 +6,12 @@ const snapshot=[
  [202,'کی‌ام‌سی J7 اتوماتیک مدل ۱۴۰۴','۶٬۷۸۹٬۰۰۰٬۰۰۰ تومان','۲۹ آذر ۱۴۰۵','assets/post202.webp'],
  [201,'کی‌ام‌سی J7 اتوماتیک مدل ۱۴۰۳','۵٬۵۵۰٬۰۰۰٬۰۰۰ تومان','۲۸ آذر ۱۴۰۵'],
  [200,'پژو ۲۰۷ پانوراما دنده‌ای رینگ‌دار مدل ۱۴۰۰','۲٫۶۰۰ میلیارد تومان','۲۸ آذر ۱۴۰۵'],
- [199,'پژو ۲۰۷ پانوراما دنده‌ای رینگ‌دار مدل ۱۴۰۱','۲٫۵۹۰ میلیارد تومان','۲۸ آذر ۱۴۰۵']
+ [199,'پژو ۲۰۷ پانوراما دنده‌ای رینگ‌دار مدل ۱۴۰۱','۲٫۵۹۰ میلیارد تومان','۲۸ آذر ۱۴۰۵'],
+ [198,'پژو ۲۰۷ پانوراما دنده‌ای رینگ‌دار مدل ۱۴۰۱','۲٫۶۵۰ میلیارد تومان','۲۸ آذر ۱۴۰۵'],
+ [190,'سهند صفر کیلومتر مدل ۱۴۰۵','۲٬۱۶۰٬۰۰۰٬۰۰۰ تومان','۲۸ آذر ۱۴۰۵']
 ]
+const originals={202:'wanUIGyP',201:'wamgXNa_',200:'waaYVMKC',199:'wamwnDHy',198:'waDQNXC1',190:'wac0flfe'}
+for(const row of snapshot)row[4]='assets/post'+row[0]+'.webp'
 const getPanel=()=>document.querySelector('#bot-hunts,#botHunts')
 const stamp=new Intl.DateTimeFormat('fa-IR',{year:'numeric',month:'short',day:'numeric',timeZone:'Asia/Tehran'})
 function extract(entries){
@@ -19,14 +23,14 @@ function extract(entries){
   const title=(text.match(/🚗[ \t]*(?:رتبه[^|\n]*\|[ \t]*)?([^\n]+)/)?.[1]||row.title||'آگهی خودرو').slice(0,86)
   const price=text.match(/💰[ \t]*([\d۰-۹٠-٩٬,٫.]+\s*(?:میلیارد|میلیون)?\s*تومان)/)?.[1]||'قیمت در پست'
   const date=Date.parse(row.channelDate)
-  const photo=row.photos?.find(url=>/^https:\/\/[a-zA-Z0-9.-]+\.cdn-telegram\.org\//.test(url))
-  out.push([id,title,price,Number.isFinite(date)?stamp.format(date):'',photo])
+  const photo=originals[id]===row.token?'assets/post'+id+'.webp':row.photos?.find(url=>/^https:\/\/[a-zA-Z0-9.-]+\.cdn-telegram\.org\//.test(url))
+  out.push([id,title,price,Number.isFinite(date)?stamp.format(date):'',photo,null,row.token])
   seen.add(row.token)
   if(out.length===6)break
  }
  return out
 }
-let active,updated=0,rows=live?snapshot.slice(0,1):snapshot,busy=false,failed=false
+let patrols=[],active,updated=0,rows=snapshot,busy=false,failed=false
 function add(parent,tag,label=''){
  const el=document.createElement(tag)
  el.textContent=label
@@ -57,24 +61,43 @@ function draw(){
   b.onclick=refresh
  }else link(head,site+'/?open=channel','دریافت زنده')
  link(head,'https://t.me/s/shekar_khodro_mashhad','کل کانال ↗')
+ if(live&&patrols.length){
+  const line=add(host,'details')
+  add(line,'summary','آخرین پایش خودکار مشهد • هر ۲ ساعت')
+  for(const r of patrols){
+   const model=({'207':'۲۰۷',j7:'J7',dena:'دنا',quick:'کوییک'})[r.model]
+   const stamp=new Date(r.started).toLocaleString('fa-IR',{timeZone:'Asia/Tehran',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
+   add(line,'p',model+' • '+stamp+' • '+r.scanned+' بررسی، '+r.duplicates+' تکراری، '+r.published.length+' انتشار'+(r.state==='ok'?'':' • نیازمند بررسی'))
+  }
+ }
  if(!rows.length)return
  const rail=add(host,'div')
  rail.className='bot-rail'
- for(const [id,title,price,date,photo] of rows){
+ for(const [id,title,price,date,photo,caption,token] of rows){
   const tile=link(rail,channel+id,'')
-  if(photo){
-   const im=add(tile,'img')
-   im.alt=''
-   im.loading='lazy'
-   im.referrerPolicy='no-referrer'
-   im.onerror=()=>im.remove()
-   im.src=photo
+  const sources=[...new Set([photo,live&&token&&/^[a-zA-Z0-9_-]{6,16}$/.test(token)&&'/api/channel-photo/'+id+'/'+token].filter(Boolean))]
+  const im=add(tile,'img')
+  im.alt=title
+  im.referrerPolicy='no-referrer'
+  function nextPhoto(){
+   if(sources.length){im.src=sources.shift();return}
+   im.remove()
+   const missing=add(tile,'small','عکس در دسترس نیست')
+   missing.className='no-photo'
   }
+  im.onerror=nextPhoto
+  nextPhoto()
   const body=add(tile,'div')
   add(body,'b',title)
   add(body,'span',price)
   add(body,'small',date)
   tile.title=title+' • مشاهدهٔ پست کانال'
+  if(caption){
+   const details=add(host,'details')
+   details.onclick=e=>{e.stopPropagation()}
+   add(details,'summary','متن پست • '+title)
+   add(details,'p',caption)
+  }
  }
 }
 async function refresh(){
@@ -83,15 +106,21 @@ async function refresh(){
  draw()
  const control=new AbortController(),timer=setTimeout(()=>control.abort(),20000)
  try{
+  patrols=await fetch('/api/patrol',{signal:control.signal}).then(r=>r.json()).then(x=>x.reports||[]).catch(()=>[])
   const receipts=await fetch('/api/receipts',{cache:'no-store',signal:control.signal}).then(r=>r.ok?r.json():[]).catch(()=>[])
-  if(receipts.length)rows=receipts
+  if(receipts.length)rows=[...new Map([...rows,...receipts].map(x=>[x[0],x])).values()].sort((a,b)=>b[0]-a[0]).slice(0,6)
   const res=await fetch('/api/rpc',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',redirect:'error',signal:control.signal,body:JSON.stringify({jsonrpc:'2.0',id:Date.now(),method:'tools/call',params:{name:'shekar_channel',arguments:{}}})})
   if(!res.ok)throw Error()
   const data=(await res.json()).result?.structuredContent?.listings
   if(!Array.isArray(data))throw Error()
   const merged=new Map(extract(data).map(x=>[x[0],x]))
-  for(const row of receipts) merged.set(row[0],row)
-  if(Math.max(0,...merged.keys())<=207) merged.set(202,snapshot[0])
+  for(const row of receipts){
+   const current=merged.get(row[0])
+   row[4] ||= current?.[4]
+   row[6]=current?.[6]
+   merged.set(row[0],row)
+  }
+  if(!merged.has(202)&&Math.max(0,...merged.keys())<=207)merged.set(202,snapshot[0])
   rows=[...merged.values()].sort((a,b)=>b[0]-a[0]).slice(0,6)
   failed=false
  }catch{failed=true}
