@@ -64,10 +64,19 @@ function draw(){
  if(live&&patrols.length){
   const line=add(host,'details')
   add(line,'summary','آخرین پایش خودکار مشهد • هر ۲ ساعت')
+  add(line,'p','هر مدل تا ۳۰ نتیجهٔ فعلی و موارد باقی‌مانده از قبل • حداکثر ۱۶ درخواست جزئیات در هر ۱۵ دقیقه برای هر مدل، به‌علاوهٔ اطلاعات معتبر ذخیره‌شده')
   for(const r of patrols){
    const model=({'207':'۲۰۷',j7:'J7',dena:'دنا',quick:'کوییک'})[r.model]
    const stamp=new Date(r.started).toLocaleString('fa-IR',{timeZone:'Asia/Tehran',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
-   add(line,'p',model+' • '+stamp+' • '+r.scanned+' بررسی، '+r.duplicates+' تکراری، '+r.published.length+' انتشار'+(r.state==='ok'?'':' • نیازمند بررسی'))
+   const counts=[['cards','آگهی پیدا شد'],['scanned','بررسی موفق'],['cached','از حافظهٔ موقت'],['fetched','درخواست جزئیات'],['remaining','بررسی‌نشده'],['duplicates','تکراری']]
+   const summary=counts.filter(([key])=>Number.isInteger(r[key])).map(([key,label])=>r[key].toLocaleString('fa-IR')+' '+label)
+   if(Array.isArray(r.published))summary.push(r.published.length.toLocaleString('fa-IR')+' انتشار')
+   if(r.state!=='ok'||r.remaining>0)summary.push('پایش ناقص')
+   if(Date.parse(r.cooldownUntil)>Date.now())summary.push('توقف تا '+new Date(r.cooldownUntil).toLocaleString('fa-IR',{timeZone:'Asia/Tehran',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+' تهران')
+   const report=add(line,'p')
+   add(report,'b',model+' • '+stamp)
+   add(report,'br')
+   add(report,'span',summary.join(' • '))
   }
  }
  if(!rows.length)return

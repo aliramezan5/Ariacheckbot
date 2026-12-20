@@ -219,12 +219,14 @@ pre{font:inherit;white-space:pre-wrap;padding:18px;background:#f0f7f5;border-rad
 @media(max-width:415px){.account .location{display:none}.account{gap:6px}}
 @media(max-width:345px){.brand img{width:48px}.brand{font-size:1.13rem}.account{gap:4px}nav button{padding-inline:3px}.tools{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto}.order select{padding-right:7px}.order svg{display:none}.top .actions .btn{font-size:.9rem}.cardfoot{flex-wrap:wrap}}
 
+/* Palette adapted from GitHub Primer Primitives, dark base:
+ https://github.com/primer/primitives/blob/1aac1ff0281f01629cdab35f41a412b079f6452c/src/tokens/base/color/dark/dark.json5 */
 :root[data-theme=dark]{
  color-scheme:dark;
- --bg:#0c1419;--surface:#141f27;--raised:#1d2c34;--input:#0e1920;
- --ink:#f1f6f7;--secondary:#cbd8dd;--muted:#a3b6c1;--line:#293b46;--edge:#425964;
- --accent:#60dec2;--deep:#a0f4e0;--tint:#183c3c;--contrast:#052720;
- --positive:#78e3a9;--negative:#ff968a;--warning:#ffcd83;
+ --bg:#0d1117;--surface:#151b23;--raised:#212830;--input:#0d1117;
+ --ink:#f0f6fc;--secondary:#d1d7e0;--muted:#b7bdc8;--line:#2f3742;--edge:#3d444d;
+ --accent:#57e5ca;--deep:#adf8e7;--tint:#133331;--contrast:#032922;
+ --positive:#7ee787;--negative:#ff938a;--warning:#ffc680;
  scrollbar-color:var(--edge) var(--bg)
 }
 :root[data-theme=dark] :is(header,.metric,.card,.table,.panel,.empty,dialog,.dh,.bot-rail a),:root[data-theme=dark] #dock{background-color:var(--surface);box-shadow:0 3px 12px #02090e17}
@@ -243,7 +245,7 @@ pre{font:inherit;white-space:pre-wrap;padding:18px;background:#f0f7f5;border-rad
 :root[data-theme=dark] :is(input,textarea)::placeholder{color:#98aeb8}
 :root[data-theme=dark] :is(.btn.primary,.views .active,nav b){background:var(--accent);color:var(--contrast)}
 :root[data-theme=dark] .btn.primary:hover{background:#91f0db;border-color:#91f0db}
-:root[data-theme=dark] .metric span svg,:root[data-theme=dark] .spark{filter:brightness(1.45) saturate(.9)}
+
 :root[data-theme=dark] :is(.cardfoot,.carname span,th,td){border-color:var(--line)}
 :root[data-theme=dark] .card:hover{border-color:var(--edge);box-shadow:0 8px 26px #0003}
 :root[data-theme=dark] :is(.empty>svg,.fallback){color:var(--muted)}

@@ -268,27 +268,41 @@ const huntDefaults={query:'کی ام سی J7',maxAge:7,minDiscount:2,minPeers:2,
 let huntFilters={...huntDefaults,...saved('hunt',{})}
 const scanModels=[['207','۲۰۷'],['dena','دنا'],['j7','J7'],['quick','کوییک']]
 let scanState=null
+const scanPolicy='برای هر مدل تا ۳۰ نتیجهٔ فعلی دیوار و موارد باقی‌مانده از قبل بررسی می‌شود. در هر بازهٔ ۱۵ دقیقه‌ای حداکثر ۱۶ درخواست جزئیات برای هر مدل ارسال می‌شود. اطلاعات معتبر ذخیره‌شده دوباره استفاده می‌شود.'
 function huntBar(){
  return `<div class="huntbar"><div><strong>شکار خودرو در مشهد</strong><p>۲۰۷، دنا، J7 و کوییک • ${hosted?'بدون انتشار در کانال':'ورود به سایت خصوصی'}</p></div><div class="actions">${btn('scan','پایش ۴ خودرو','Search','btn primary')+btn('hunt','تک‌مدل','','btn')+btn('manage','مدیریت MCP','SlidersHorizontal','btn')}</div></div><section id="scanResults" hidden aria-label="نتایج پایش دستی"></section><section id="bot-hunts"></section>`
+}
+function scanCoverage(records){
+ const known=records.filter(r=>!r.error)
+ const counters=[['cards','آگهی پیدا شد'],['scanned','بررسی موفق'],['cached','از حافظهٔ موقت'],['fetched','درخواست جزئیات'],['remaining','بررسی‌نشده']]
+ return counters.filter(([k])=>known.length&&known.every(r=>Number.isInteger(r[k]))).map(([k,label])=>num(known.reduce((a,r)=>a+r[k],0))+' '+label).join(' • ')
+}
+function scanPause(until){
+ const at=Date.parse(until)
+ return at>Date.now()?'درخواست‌های دیوار تا '+new Date(at).toLocaleString('fa-IR',{timeZone:'Asia/Tehran',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' به وقت تهران متوقف شده‌اند.':''
 }
 function drawScan(){
  const box=$('#scanResults'),button=$('[data-act="scan"]')
  if(!box||!button||!scanState)return
  const {busy,checks,error,rows,time}=scanState
- const total=checks.reduce((n,r)=>n+r.scanned,0)
+ const partial=error||checks.some(r=>r.remaining>0)
  const duplicates=checks.reduce((n,r)=>n+r.duplicates,0)
  button.disabled=busy
  box.hidden=false
- const status=busy?'در حال بررسی '+scanModels[checks.length]?.[1]+' • '+num(checks.length)+' از ۴ مدل':(error?'پایش ناقص':'نتیجهٔ پایش')+' • '+time
+ const status=busy?'در حال بررسی '+scanModels[checks.length]?.[1]+' • '+num(checks.length)+' از ۴ مدل':(partial?'پایش ناقص':'نتیجهٔ پایش')+' • '+time
+ const stats=scanCoverage(checks)
  box.innerHTML=`<div class="panel">
  <h3 role="status" aria-live="polite">${status}</h3>
  ${busy?`<progress max="4" value="${checks.length}" aria-label="تعداد مدل‌های بررسی‌شده"></progress>`:''}
- <p class="huntdiff">${num(rows.length)} گزینهٔ ارزنده از ${num(total)} آگهی • ${num(duplicates)} تکراری</p>
+ ${stats?`<p class="huntdiff">${num(rows.length)} گزینهٔ ارزنده • ${num(duplicates)} تکراری</p><p class="hint">${stats}</p>`:''}
  ${error?`<p class="huntwarn">${esc(error)}</p>`:''}
- ${!busy&&!error&&!rows.length?'<p>در این نوبت آگهی تازه‌ای با معیارهای ارزندگی پیدا نشد.</p>':''}
+ ${!busy&&!error&&!rows.length?'<p>بین آگهی‌های بررسی‌شده گزینهٔ تازه‌ای با معیارهای ارزندگی پیدا نشد.</p>':''}
  <p class="hint">حداقل ۲٪ زیر میانگین دو یا چند مشابه هم‌مدل، هم‌سال و هم‌گیربکس • اختلاف کارکرد تا ۱۰ هزار کیلومتر • سلامت و قیمت تأیید نشده</p>
- <details><summary>جزئیات بررسی هر مدل</summary><p class="hint">حداکثر ۱۲ آگهی در هر مدل • ۲۰۷ و دنا در ۱۴ روز اخیر، J7 و کوییک در ۶ روز اخیر</p>
- ${kv(checks.map(r=>[r.label,r.error||num(r.scanned)+' بررسی، '+num(r.eligible)+' قابل مقایسه، '+num(r.found)+' پیشنهاد']))}</details>
+ <details><summary>جزئیات بررسی هر مدل</summary><p class="hint">${scanPolicy} بازهٔ آگهی‌ها برای ۲۰۷ و دنا ۱۴ روز و برای J7 و کوییک ۶ روز است.</p>
+ ${kv(scanModels.map(([,label],i)=>{
+   const r=checks[i]
+   return [label,r?r.error||scanCoverage([r])+' • '+num(r.eligible)+' قابل مقایسه • '+num(r.found)+' پیشنهاد':busy?'در انتظار نتیجه':'بررسی نشد']
+ }))}</details>
  </div>${rows.map(huntCard).join('')}`
  bindHuntCards(box,rows)
 }
@@ -305,7 +319,10 @@ async function scanFleet(){
    const before=state.rows.length
    for(const a of r.listings)if(a.token&&!state.rows.some(x=>x.token===a.token))state.rows.push(a)
    state.rows.sort((a,b)=>b.discount-a.discount)
-   state.checks.push({label,scanned:r.scanned,eligible:r.eligible,duplicates:r.duplicates||0,found:state.rows.length-before})
+   const {scanned,cards,cached,fetched,remaining,eligible}=r
+   state.checks.push({label,scanned,cards,cached,fetched,remaining,eligible,duplicates:r.duplicates||0,found:state.rows.length-before})
+   const pause=scanPause(r.cooldownUntil)
+   if(pause){state.error=pause;break}
   }catch(err){
    const msg=err.message||'خطا در دریافت اطلاعات'
    state.checks.push({label,scanned:0,duplicates:0,error:msg})
@@ -368,8 +385,11 @@ function huntPanel(){
    if(!box.isConnected)return
    const rows=result.listings,why=Object.entries(result.rejected||{}).filter(([,n])=>n>0)
    box.innerHTML=`<h2>${num(rows.length)} پیشنهاد از ${num(result.scanned)} آگهی • ${esc(args.query)}</h2>
-   <p class="hint">${num(result.eligible)} آگهی واجد شرایط مقایسه • حداکثر ۱۲ آگهی با اولویت کارکرد کمتر از ۲۴ نتیجهٔ اول مشهد • قیمت و وضعیت خودرو تأیید نشده</p>
-   ${rows.length?rows.map(huntCard).join(''):'<p>گزینه‌ای با این معیارها پیدا نشد. مدل یا محدودهٔ کارکرد را تغییر دهید.</p>'}
+   <p class="hint">${scanCoverage([result])}</p>
+   <details><summary>روش بررسی</summary><p class="hint">${scanPolicy}</p></details>
+   ${result.remaining>0||scanPause(result.cooldownUntil)?`<p class="huntwarn">پایش ناقص • ${scanPause(result.cooldownUntil)||'بخشی از آگهی‌ها بررسی نشد.'}</p>`:''}
+   <p class="hint">${num(result.eligible)} آگهی واجد شرایط مقایسه • قیمت و وضعیت خودرو تأیید نشده</p>
+   ${rows.length?rows.map(huntCard).join(''):'<p>بین موارد بررسی‌شده گزینه‌ای با این معیارها پیدا نشد.</p>'}
    ${why.length?`<details ${rows.length?'':'open'}><summary>دلایل کنار گذاشتن آگهی‌ها</summary>${kv(why.map(([reason,n])=>[reason,num(n)]))}</details>`:''}`
    bindHuntCards(box,rows)
    box.scrollIntoView({block:'start'})
