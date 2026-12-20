@@ -8,10 +8,14 @@ export function valueScore(a,peers,reference){
  const liquidity=Math.min(20,n*4)
  const kms=peers.map(x=>x.km).sort((x,y)=>x-y)
  const usage=n&&a.km!=null?Math.max(0,10-Math.ceil(Math.max(0,a.km-kms[(n-1)>>1])/5000)):0
- const clarity=[a.color,a.area,a.description,a.posted||a.ageHint!=null,a.photos?.length||a.photo].filter(Boolean).length
+ const clarity=[a.color,a.area,a.description||a.descriptionAvailable,a.posted||a.ageHint!=null,a.photos?.length||a.photo].filter(Boolean).length
  const points=price+body+motor+liquidity+usage+clarity
  const label=n<4||gap==null?'بررسی بیشتر':gap>20?'هشدار طعمه':gap>=13?'احتمال نقص پنهان':points>=85&&gap>=5&&gap<=12?'شکار طلایی':points>=70?'ارزنده با مذاکره':'رد'
  return {gap,points,label,parts:{قیمت:price,نقدشوندگی:liquidity,بدنه:body,فنی:motor,کارکرد:usage,شفافیت:clarity}}
+}
+export function sameUsage(a,b){
+ // Keep delivery mileage out of the used-car reference price.
+ return (a.km<=200)===(b.km<=200)
 }
 export function matchCars(a,pool,today){
  const norm=s=>String(s||'').toLowerCase().replace(/[۰-۹٠-٩]/g,d=>d.charCodeAt(0)&15).replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[‌\s،.-]/g,'').replace(/کیامسی/g,'kmc').replace(/کو[یئ]یک|کویک/g,'کوییک').replace(/جیایکس/g,'gx').replace(/دندهای/g,'دستی')
@@ -29,7 +33,7 @@ export function matchCars(a,pool,today){
   const id=b.token||b.url||b.id,sig=[b.year,b.km,b.color,b.area,cost(b)].join('/')
   if(seen.has(id)||seen.has(sig)||a.km===b.km&&a.year===b.year&&a.color===b.color&&a.area===b.area&&cost(a)===cost(b))continue
   seen.add(id);seen.add(sig)
-  ;(!y&&km<=10000?exact:near).push(b)
+  ;(!y&&km<=10000&&sameUsage(a,b)?exact:near).push(b)
  }
  const byDistance=(x,y)=>Math.abs(a.year-x.year)-Math.abs(a.year-y.year)||Math.abs(x.km-a.km)-Math.abs(y.km-a.km)
  return {exact:exact.sort(byDistance),near:near.sort(byDistance).slice(0,6)}

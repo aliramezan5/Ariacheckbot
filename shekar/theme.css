@@ -52,3 +52,49 @@
  :root[data-theme=dark] .dash{margin-bottom:14px}
 }
 @media(max-width:360px){:root[data-theme=dark] .nightTabs button{font-size:.72rem}:root[data-theme=dark] .huntbar .btn{font-size:.75rem}}
+/* Palette reference: github.com/radix-ui/colors — Slate and Jade */
+:root[data-theme=dark]{
+ --bg:#111113;--surface:#18191b;--raised:#212225;--input:#18191b;
+ --ink:#e0e2e5;--secondary:#c2c6ca;--muted:#b0b4ba;--line:#2e3135;--edge:#363a3f;
+ --deep:#adf0d4;--accent:#87cbb5;--tint:#0f2e22
+}
+:root[data-theme=dark] .feedTop .btn.primary{background:#114837;color:#ceefe4;border-color:#1b5745}
+:root[data-theme=dark] .feedTop .btn.primary:hover{background:#1b5745}
+.feedTop,.feedTabs,.feedMeta{display:flex;align-items:center;gap:9px}
+.feedTop{margin-bottom:14px}
+.feedTop h1{font-size:clamp(1.14rem,2.6vw,1.65rem);margin-inline-end:auto}
+.feedTop .icon{border-radius:12px;border:1px solid var(--edge);height:42px;width:42px}
+.feedTabs{padding-bottom:10px;margin-bottom:0;border-bottom:1px solid var(--line);gap:4px}
+.feedTabs button{border-radius:24px;min-height:38px;padding:0 16px;color:var(--muted);font-size:.9rem}
+.feedTabs .chosen{background:var(--tint);color:var(--deep);font-weight:740}
+#boardStatus{margin-inline-start:auto;font-size:.77rem;color:var(--muted);text-align:left}
+.feedMeta{justify-content:space-between;color:var(--muted);font-size:.78rem;margin-bottom:8px}
+.feedMeta span:first-child{color:var(--accent)}
+.dash:not([data-open=stats]) #fold-stats,.dash:not([data-open=bot]) #fold-bot{display:none}
+.dash{margin-bottom:15px}
+.dash #fold-stats,.dash #fold-bot{margin-top:14px}
+.dash #scanResults:not([hidden]){order:1;margin-top:10px}
+#dock,dialog .dh,dialog .end,.table thead th,.cmp th:first-child{position:static;box-shadow:none;backdrop-filter:none}
+#dock{margin:0 auto 16px;max-width:100%;width:fit-content}
+:root[data-theme=dark] dialog .end{background:transparent}
+:root[data-theme=dark] .card{border:1px solid #2e3135}
+body .tools{margin-bottom:18px}
+@media(max-width:645px){
+ .feedTop .btn{font-size:.84rem;min-height:42px;padding-inline:12px}
+ .feedTop .icon{width:38px}
+ .feedTabs button{padding-inline:12px;font-size:.84rem}
+ .feedTabs{padding-bottom:9px}
+ .feedTop{margin-bottom:9px}
+ #boardStatus{font-size:.7rem;max-width:42%}
+ .feedTop h1{letter-spacing:-.4px}
+ #app{padding-top:16px}
+ .bar .brand{font-size:1.16rem}
+ header .bar nav button{flex-direction:row;gap:5px;font-size:.79rem}
+ header .bar nav button svg{width:16px}
+ header .bar nav{height:42px}
+ body .tools{margin-bottom:12px}
+ .card .cardbody{padding:14px}
+ .card .spec{font-size:.85rem}
+ .card .tags:empty{display:none}
+}
+@media(max-width:385px){header .bar nav button svg{display:none}.feedTabs button{padding-inline:9px}.feedTop .btn{padding-inline:9px}.feedTop{gap:5px}}

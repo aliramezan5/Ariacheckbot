@@ -1,4 +1,4 @@
-import {valueScore,matchCars} from './value.js?v=f40838a914'
+import {valueScore,matchCars} from './value.js?v=86d324a192'
 export const fa=v=>String(v??'').replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d])
 export const latin=v=>String(v??'').replace(/[۰-۹٠-٩]/g,d=>d.charCodeAt(0)&15)
 export const norm=v=>latin(v).toLowerCase().replace(/ك/g,'ک').replace(/[يى]/g,'ی').replace(/پژو\s*/g,'پژو ').replace(/کی[\s‌]*ام[\s‌]*سی/g,'kmc').replace(/جی\s*(سون|7)/g,'j7').replace(/کوییک/g,'کوئیک').replace(/[\s‌ـ،.,\-_\u064b-\u065f]/g,'')

@@ -30,7 +30,7 @@ function extract(entries){
  }
  return out
 }
-let patrols=[],active,updated=0,rows=snapshot,busy=false,failed=false
+let patrols=[],active,updated=0,rows=live?[]:snapshot,busy=false,failed=false
 function add(parent,tag,label=''){
  const el=document.createElement(tag)
  el.textContent=label
@@ -103,7 +103,7 @@ function draw(){
  host.classList.add('bot-stream')
  host.replaceChildren()
  const head=add(host,'div')
- add(head,'strong','شکارهای ربات')
+ add(head,'strong','آرشیو کانال')
  const state=busy?'دریافت از کانال…':failed?(rows.length?'آخرین دریافت • ارتباط قطع است':'کانال در دسترس نیست'):!live?'نمونهٔ ذخیره‌شده':rows.length?'پست‌های کانال':'پستی پیدا نشد'
  add(head,'span',state).setAttribute('role','status')
  if(live){
@@ -159,7 +159,7 @@ function draw(){
    const details=add(host,'details')
    details.onclick=e=>{e.stopPropagation()}
    add(details,'summary','متن پست • '+title)
-   add(details,'p',caption)
+   add(details,'p',caption.replace(/به[‌ ]گفتهٔ? فروشنده/g,''))
   }
  }
 }
@@ -185,7 +185,7 @@ async function refresh(){
    row[6] ||= current?.[6]
    merged.set(row[0],row)
   }
-  if(!merged.has(202)&&Math.max(0,...merged.keys())<=207)merged.set(202,snapshot[0])
+  document.dispatchEvent(new Event("board-refresh"))
   rows=[...merged.values()].sort((a,b)=>b[0]-a[0]).slice(0,6)
   failed=false
  }catch{failed=true}

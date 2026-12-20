@@ -1,6 +1,6 @@
 import {parseBot} from './feed.js?v=8b762a8a22'
 import {icons} from './icons.js?v=03aa4c2ec0'
-import {latin,date,iso,shift,today,fa,number as num,amount,numeric,grades,title,age,delta,total,sample,matches,assess,csv,same} from './core.js?v=c9c740fe43'
+import {latin,date,iso,shift,today,fa,number as num,amount,numeric,grades,title,age,delta,total,sample,matches,assess,csv,same} from './core.js?v=f927d5d936'
 import {publicUrl,CHANNEL} from './post.js?v=65afa11895'
 const $=s=>document.querySelector(s), pop=$('#pop'), app=$('#app')
 const esc=s=>String(s??'').replace(/[<>"'&]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -13,18 +13,51 @@ const storeKey='shekar.mashhad.v1',saved=(k,f)=>{try{return JSON.parse(localStor
 let timeout
 function toast(t){clearTimeout(timeout);let el=$('#toast');(pop.open?pop:document.body).append(el);el.hidden=false;el.textContent=t;timeout=setTimeout(()=>{el.hidden=true;document.body.append(el)},4000)}
 function persist(k,v){try{localStorage.setItem(storeKey+k,JSON.stringify(v));return true}catch{toast('فضای مرورگر کافی نیست. حجم عکس را کم کنید یا از داده‌ها خروجی بگیرید.');return false}}
-let mine=saved('mine',[]),demo=saved('showDemo',!mine.length),demos=saved('divar20261220',sample()),mode=saved('mode','grid')
+const privateSite='https://shekar-mashhad-garage.alirmzzz.chatgpt.site'
+const hosted=location.origin===privateSite||document.documentElement.dataset.hosted==='1'
+let mine=saved('mine',[]),demo=hosted||saved('showDemo',!mine.length),demos=hosted?[]:saved('divar20261220',sample()),mode=saved('mode','grid')
+let boardStatus='در حال دریافت…',originTab='all',reading=false
+const liveBoard=()=>hosted&&demo
+async function reloadBoard(){
+ if(!hosted||reading||document.hidden)return
+ reading=true
+ try{
+  const res=await fetch('/api/board',{cache:'no-store',signal:AbortSignal.timeout(12000)})
+  if(!res.ok)throw Error()
+  const {rows,pending}=await res.json()
+  const books=new Set(saved('activeBooks',[]))
+  demos=rows.map(a=>({...a,demo:true,book:books.has(a.token)}))
+  boardStatus=num(rows.length)+' آگهی'+(pending?' • '+num(pending)+' در صف بررسی':'')
+  if(demo){
+   picked=picked.filter(lookup)
+   measure()
+   if($('#results'))results()
+   if(page==='compare')compare()
+   if($('#boardStatus'))$('#boardStatus').textContent=boardStatus
+  }
+ }catch{boardStatus='ارتباط قطع است';if($('#boardStatus'))$('#boardStatus').textContent=boardStatus}
+ finally{reading=false}
+}
 let nightPanel=new URLSearchParams(location.search).get('open')==='debug'?'bot':''
 function dashboard(){
- const toggle=(id,label)=>'<button type="button" data-act="expand" data-id="'+id+'" aria-expanded="'+(nightPanel===id)+'" aria-controls="fold-'+id+'">'+label+'<svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5 8 5 5 5-5"/></svg></button>'
- return '<div class="dash" data-open="'+nightPanel+'"><div class="nightTabs">'+toggle('stats',quick?esc(measures()[+quick][0]):'آمار آگهی‌ها')+toggle('bot','شکارهای ربات و گزارش‌ها')+'</div><div id="fold-stats">'+overview()+'</div>'+huntBar()+'</div>'
+ const tab=(id,t)=>btn('origin',t,null,originTab===id?'chosen':'',id,'aria-pressed="'+(originTab===id)+'"')
+ return `<section class="dash" data-open="${nightPanel}">
+ <div class="feedTabs">${liveBoard()?tab('all','همه')+tab('mcp','دیوار')+tab('bot','تلگرام'):(hosted?btn('switch','بازگشت به شکارها',null,'text','demo'):link(privateSite,'مشاهدهٔ شکارهای زنده'))}
+ <span id="boardStatus">${liveBoard()?boardStatus:''}</span></div>
+ <div id="fold-stats">${overview()}</div><section id="scanResults" hidden></section>
+ <div id="fold-bot"><section id="bot-hunts"></section></div></section>`
+}
+function options(){
+ dialog('ابزارها',`<div class="menu">
+ ${btn('add','ثبت آگهی','Plus')+btn('library','آگهی‌های من و پشتیبان','Bookmark')+btn('export','خروجی CSV','Download')}
+ ${btn('manage','جست‌وجوی تک‌مدل و مدیریت دیوار','SlidersHorizontal')+btn('expand','آمار آگهی‌ها','LayoutGrid','','stats')+btn('expand','گزارش ربات و خطایابی','Bot','','bot')+btn('page','اتصالات','Share2','','links')}</div>`)
 }
 let page='all',sort='new',q='',filters={},picked=[],quick='',visible=[],remoteRows=[],busy=false
 const db=()=>demo?demos:mine
 const lookup=id=>db().find(a=>a.id===id)
-const update=(rows,isDemo=demo)=>{if(!persist(isDemo?'divar20261220':'mine',rows))return false;if(isDemo)demos=rows;else mine=rows;return true}
+const update=(rows,isDemo=demo)=>{if(isDemo&&hosted){if(!persist('activeBooks',rows.filter(x=>x.book).map(x=>x.token)))return false;demos=rows;return true}if(!persist(isDemo?'divar20261220':'mine',rows))return false;if(isDemo)demos=rows;else mine=rows;return true}
 const reports=new Map()
-function measure(){reports.clear();const list=db(),now=today();list.forEach(a=>reports.set(a.id,assess(a,list,now)))}
+function measure(){reports.clear();const list=db(),now=today();list.forEach(a=>reports.set(a.id,assess(a,a.checked?[a]:list,now)))}
 const stats=a=>reports.get(a.id)
 const reset=()=>{filters={};q='';quick='';sort='new'}
 function go(p){page=p;reset();render();window.scrollTo(0,0)}
@@ -82,6 +115,7 @@ function card(a){
  return `<article class="card">
  <div class="visual"><button class="photo" data-act="detail" data-id="${esc(a.id)}" aria-label="بررسی ${esc(title(a))} ${esc(a.area)}">${img(a)}</button>${badge(a)}${book(a)}</div>
  <div class="cardbody">
+ ${a.checked?`<div class="feedMeta"><span>${a.receipt?(a.mcp?'دیوار و تلگرام':'تلگرام'):'دیوار'}</span><span>${a.uncertain?'نیازمند بازبینی':'بررسی '+new Date(a.checked).toLocaleString('fa-IR',{timeZone:'Asia/Tehran',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span></div>`:''}
  <div class="row heading"><button data-act="detail" data-id="${esc(a.id)}" class="carname"><bdi>${esc(title(a))}</bdi> <span>${fa(a.year)}</span></button>${ib('options','گزینه‌های آگهی','Ellipsis',a.id)}</div>
  <div class="spec"><span>${ico('Gauge',17)}${a.km!=null?num(a.km)+' کیلومتر':'نامشخص'}</span><i></i><span>${ico('Settings2',17)}${esc(a.gear||'نامشخص')}</span><i></i><span><b style="background:${Object.hasOwn(palettes,a.color)?palettes[a.color]:'#ddd'}"></b>${esc(a.color||'نامشخص')}</span></div>
  <div class="row price">${cost(a)}${trend(a)}</div>
@@ -94,19 +128,19 @@ function selected(a){
  let f=filters,s=stats(a)
  return (page!=='saved'||a.book)&&(page!=='alerts'||s.alerts.length||delta(a)>0)&&(!quick||measures()[+quick][2](a))&&matches(a,s,q)&&(!f.min||asking(a)&&asking(a)>=f.min)&&(!f.max||asking(a)&&asking(a)<=f.max)&&(!f.km||a.km!=null&&a.km<=f.km)&&(!f.grade||grades[s.grade]===f.grade)&&['model','year','source','gear','body','area'].every(k=>!f[k]||f[k]===String(a[k]))&&(!f.flag||({'قدیمی':s.days>=14,'بازنشر':s.repeat,'کاهش قیمت':delta(a)>0,'تمدید':!!a.renewed})[f.flag])
 }
-const newest=a=>a.renewed||a.posted||''
+const newest=a=>a.found?new Date(a.found).toISOString():a.renewed||a.posted||''
 const orders={new:(a,b)=>newest(b).localeCompare(newest(a)),low:(a,b)=>(asking(a)||Infinity)-(asking(b)||Infinity),high:(a,b)=>asking(b)-asking(a),km:(a,b)=>(a.km??Infinity)-(b.km??Infinity),drop:(a,b)=>delta(b)-delta(a),best:(a,b)=>stats(a).grade-stats(b).grade||(stats(a).pct??999)-(stats(b).pct??999)}
 const empty=(t,i,action)=>`<div class="empty">${ico(i,38)}<h3>${t}</h3>${action}</div>`
 function results(){
- visible=db().filter(selected).sort(orders[sort])
+ visible=db().filter(a=>!liveBoard()||page!=='all'||originTab==='all'||(originTab==='bot'?a.receipt:a.mcp)).filter(selected).sort(orders[sort])
  const filtered=q||quick||Object.values(filters).some(Boolean)
  $('#results').innerHTML=(filtered?`<div class="row summary">${num(visible.length)} آگهی ${btn('reset','پاک کردن فیلترها','X','text')}</div>`:'')+
- (visible.length?mode==='grid'?`<section class="cards">${visible.map(card).join('')}</section>`:table(visible):empty(filtered?'آگهی مطابق جست‌وجو پیدا نشد':page==='saved'?'هنوز آگهی نشان نکرده‌اید':page==='alerts'?'هشداری ثبت نشده':'اولین آگهی خودرو را ثبت کنید','CarFront',filtered?btn('reset','پاک کردن فیلترها','RotateCcw','btn'):page==='all'?btn('add','ثبت آگهی','Plus','btn primary'):btn('home','همهٔ آگهی‌ها',null,'btn')))
+ (visible.length?mode==='grid'?`<section class="cards">${visible.map(card).join('')}</section>`:table(visible):empty(filtered?'آگهی مطابق جست‌وجو پیدا نشد':page==='saved'?'هنوز آگهی نشان نکرده‌اید':page==='alerts'?'هشداری ثبت نشده':liveBoard()?'فعلاً شکار فعالی در این بخش نیست':'اولین آگهی خودرو را ثبت کنید','CarFront',filtered?btn('reset','پاک کردن فیلترها','RotateCcw','btn'):page==='all'&&liveBoard()?btn('refreshBoard','به‌روزرسانی','RefreshCw','btn'):page==='all'?btn('add','ثبت آگهی','Plus','btn primary'):btn('home','همهٔ آگهی‌ها',null,'btn')))
  dock()
 }
 function dock(){
  $('#dock')?.remove()
- if(picked.length&&['all','saved','alerts'].includes(page))app.insertAdjacentHTML('beforeend',`<aside id="dock">${ib('unpick','لغو انتخاب','X')}${num(picked.length)} خودرو ${btn('page','مقایسه','ArrowLeftRight','btn primary','compare')}</aside>`)
+ if(picked.length&&['all','saved','alerts'].includes(page))$('#results').insertAdjacentHTML('beforebegin',`<aside id="dock">${ib('unpick','لغو انتخاب','X')}${num(picked.length)} خودرو ${btn('page','مقایسه','ArrowLeftRight','btn primary','compare')}</aside>`)
 }
 function render(){
  measure();nav()
@@ -114,7 +148,8 @@ function render(){
  if(page==='links')return connections()
  if(page==='compare')return compare()
  let count=Object.values(filters).filter(Boolean).length
- app.innerHTML=`<div class="top row"><div class="title"><h1>${page==='saved'?'نشان‌شده‌ها':page==='alerts'?'هشدارهای آگهی': 'آگهی‌های خودرو'}</h1>${btn('library',demo?'دیوار • ۲۹ آذر':'داده‌های من',null,'sample')}</div><div class="actions">${btn('add','ثبت آگهی','Plus','btn primary')+btn('export','خروجی CSV','Download','btn')}</div></div>
+ app.innerHTML=`<div class="feedTop"><h1>${page==='saved'?'نشان‌شده‌ها':page==='alerts'?'هشدارها':liveBoard()?'شکارهای مشهد':demo?'آرشیو دیوار':'آگهی‌های من'}</h1>
+ ${page==='all'?btn('scan','پایش مشهد','Search','btn primary'):''}${ib('more','ابزارها','Ellipsis')}</div>
  ${page==='all'?dashboard():''}
  <section class="tools">
  <label class="search">${ico('Search',22)}<input id="q" type="search" aria-label="جست‌وجو" placeholder="جست‌وجوی خودرو، مدل، سال و ..." value="${esc(q)}">${btn('live','دیوار','Search','text live')}</label>
@@ -122,7 +157,7 @@ function render(){
  <label class="order">${ico('ArrowDownUp',19)}<select id="sort" aria-label="مرتب‌سازی">${Object.entries({new:'جدیدترین',low:'ارزان‌ترین',high:'گران‌ترین',km:'کم‌کارترین',drop:'بیشترین کاهش',best:'اولویت بررسی'}).map(([v,t])=>`<option value="${v}" ${sort===v?'selected':''}>${t}</option>`).join('')}</select></label>
  <div class="views">${ib('mode','نمای کارتی','LayoutGrid','grid',mode==='grid'?'active':'')+ib('mode','نمای جدول','List','table',mode==='table'?'active':'')}</div></section>
  <div id="results"></div>
- <footer>${demo?'عکس و مبلغ از همان آگهی در دیوار • رصد ۲۹ آذر ۱۴۰۵':'اطلاعات در همین مرورگر ذخیره می‌شود.'} ${btn('library',demo?'ورود به داده‌های من':'مدیریت داده‌ها',null,'text')}</footer>`
+ <footer>${liveBoard()?"بررسی دوره‌ای دیوار • زمان آخرین بررسی روی هر کارت":demo?'عکس و مبلغ از همان آگهی در دیوار • رصد ۲۹ آذر ۱۴۰۵':'اطلاعات در همین مرورگر ذخیره می‌شود.'} ${btn('library',demo?'ورود به داده‌های من':'مدیریت داده‌ها',null,'text')}</footer>`
  results()
  if(page==='all'&&scanState)drawScan()
  $('#q').oninput=e=>{q=e.target.value;results()}
@@ -224,7 +259,7 @@ function dateYear(){return numeric(date(today()).split('/')[0])+1}
 document.addEventListener('focusin',e=>{if(e.target.hasAttribute('data-number'))e.target.value=e.target.value.replace(/[٬,]/g,'')})
 document.addEventListener('focusout',e=>{if(e.target.hasAttribute('data-number')){let n=numeric(e.target.value);if(Number.isFinite(n))e.target.value=num(n)}})
 const kv=(p)=>`<dl>${p.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${show(v)}</dd></div>`).join('')}</dl>`
-const peerNote='همتاها از نظر تیپ، سال، گیربکس و بدنه یکسان‌اند و حداکثر ۱۰ هزار کیلومتر اختلاف دارند. نمونه‌های نزدیک در قیمت‌گذاری دخالت ندارند.'
+const peerNote='همتاها از نظر تیپ، سال، گیربکس و بدنه یکسان‌اند و حداکثر ۱۰ هزار کیلومتر اختلاف دارند. کارکرد تا ۲۰۰ کیلومتر جدا از خودروهای کارکرده سنجیده می‌شود. نمونه‌های نزدیک در قیمت‌گذاری دخالت ندارند.'
 const cleanNotes=a=>/^شاسی‌ها |^قیمت پایه|^قیمت روی کارت/.test(a.notes)?'':a.notes
 function when(a){return a.posted?[date(a.posted),fa(a.postedTime)].filter(Boolean).join(' • '):a.timeText|| (a.ageHint!=null?'حدود '+num(a.ageHint)+' روز پیش':'')}
 const fieldsOf=a=>[['مبلغ آگهی',asking(a)?amount(asking(a)):''],['سال ساخت',fa(a.year)],['کارکرد',a.km==null?'':num(a.km)+' کیلومتر'],['رنگ',a.color],['گیربکس',a.gear],['بدنه',a.body],['موتور',a.tech],['شاسی',a.chassis||a.notes?.match(/^شاسی‌ها ([^•]+)/)?.[1]],['نوع فروش',a.saleType||(a.terms===false?'نقدی':'')],['محله',a.area],['منبع',a.source],[a.posted?'انتشار':'زمان درج‌شده در دیوار',when(a)],['آخرین به‌روزرسانی',a.updatedText],['تمدید',date(a.renewed)],['نردبان',date(a.boosted)],['قیمت قبلی',delta(a)?amount(a.previous):''],['کاهش قیمت',delta(a)>0?amount(delta(a)):''],['تغییر قیمت',date(a.changed)]]
@@ -235,7 +270,7 @@ function gallery(a){
  return `<div class="gallery"><div class="visual">${img(a)}</div>${photos.slice(1).map(src=>`<div class="visual"><img loading="lazy" alt="عکس دیگر همین خودرو" src="${esc(src)}"></div>`).join('')}</div>`
 }
 function detail(a,review=null,warning=''){
- const s=assess(a,db())
+ const s=assess(a,a.checked||review?[a]:db())
  const peers=(rows,label)=>rows.length?`<details><summary>${label} (${num(rows.length)})</summary>${rows.map(b=>`<div class="peer"><span>${link(b.url,title(b))||esc(title(b))} • ${fa(b.year)} • ${num(b.km)} کیلومتر</span><b>${amount(asking(b))}</b></div>`).join('')}</details>`:''
  const local=lookup(a.id)
  dialog(title(a)+' '+fa(a.year),`<div class="row"><strong class="cost">${amount(asking(a))}</strong>${local?book(a):''}</div>
@@ -253,7 +288,7 @@ function detail(a,review=null,warning=''){
  ${a.description?'<h3>توضیحات آگهی</h3><p dir="auto" style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(a.description)+'</p>':''}
  ${cleanNotes(a)?'<p>'+esc(cleanNotes(a))+'</p>':''}
  ${link(a.receipt,'پیام کانال')}
- <div class="end">${publicUrl(a)&&!a.receipt?'<button class="btn primary" id="reviewPost">انتشار در کانال</button>':''}<button class="btn" id="storeCar">${local&&!a.demo?'ویرایش':'ثبت در آگهی‌های من'}</button>${local?ib('delete','حذف آگهی','Trash2',a.id,'danger'):''}</div>`,true)
+ <div class="end">${publicUrl(a)&&!a.receipt?'<button class="btn primary" id="reviewPost">انتشار در کانال</button>':''}<button class="btn" id="storeCar">${local&&!a.demo?'ویرایش':'ثبت در آگهی‌های من'}</button>${local&&!liveBoard()?ib('delete','حذف آگهی','Trash2',a.id,'danger'):''}</div>`,true)
  $('#storeCar').onclick=()=>local&&!a.demo?edit(a):take({...a,demo:false})
  if($('#reviewPost'))$('#reviewPost').onclick=()=>review?preview(review):inspect(a,true)
 }
@@ -267,17 +302,12 @@ function compare(){
 }
 
 let access=null,connection=null,sourceName='',busyPost=false
-
-const privateSite='https://shekar-mashhad-garage.alirmzzz.chatgpt.site'
-const hosted=location.origin===privateSite||document.documentElement.dataset.hosted==='1'
-const huntDefaults={query:'کی ام سی J7',maxAge:7,minDiscount:2,minPeers:2,kmTolerance:10000}
+const huntDefaults={query:'کی ام سی J7',maxAge:7,minDiscount:2,minPeers:4,kmTolerance:10000}
 let huntFilters={...huntDefaults,...saved('hunt',{})}
 const scanModels=[['207','۲۰۷'],['dena','دنا'],['j7','J7'],['quick','کوییک']]
+huntFilters.minPeers=Math.max(4,huntFilters.minPeers);huntFilters.kmTolerance=Math.min(10000,huntFilters.kmTolerance)
 let scanState=null
 const scanPolicy='برای هر مدل تا ۳۰ نتیجهٔ فعلی دیوار و موارد باقی‌مانده از قبل بررسی می‌شود. در هر بازهٔ ۱۵ دقیقه‌ای حداکثر ۱۶ درخواست جزئیات برای هر مدل ارسال می‌شود. اطلاعات معتبر ذخیره‌شده دوباره استفاده می‌شود.'
-function huntBar(){
- return `<div class="huntbar"><div><strong>شکار خودرو در مشهد</strong><p>۲۰۷، دنا، J7 و کوییک • ${hosted?'بدون انتشار در کانال':'ورود به سایت خصوصی'}</p></div><div class="actions">${btn('scan','پایش ۴ خودرو','Search','btn primary')+btn('hunt','تک‌مدل','','btn')+btn('manage','مدیریت MCP','SlidersHorizontal','btn')}</div></div><section id="scanResults" hidden aria-label="نتایج پایش دستی"></section><div id="fold-bot"><section id="bot-hunts"></section></div>`
-}
 function scanCoverage(records){
  const known=records.filter(r=>!r.error)
  const counters=[['cards','آگهی پیدا شد'],['scanned','بررسی موفق'],['cached','از حافظهٔ موقت'],['fetched','درخواست جزئیات'],['remaining','بررسی‌نشده']]
@@ -303,7 +333,7 @@ function drawScan(){
  ${stats?`<p class="huntdiff">${num(rows.length)} گزینهٔ ارزنده • ${num(duplicates)} تکراری</p><p class="hint">${stats}</p>`:''}
  ${error?`<p class="huntwarn">${esc(error)}</p>`:''}
  ${!busy&&!error&&!rows.length?'<p>بین آگهی‌های بررسی‌شده گزینهٔ تازه‌ای با معیارهای ارزندگی پیدا نشد.</p>':''}
- <p class="hint">غربال پایش • حداقل ۲٪ زیر میانگین دو یا چند مشابه هم‌مدل، هم‌سال و هم‌گیربکس • اختلاف کارکرد تا ۱۰ هزار کیلومتر</p>
+ <p class="hint">غربال پایش • حداقل ۲٪ زیر میانگین ۴ مشابه یا بیشتر هم‌مدل، هم‌سال و هم‌گیربکس • اختلاف کارکرد تا ۱۰ هزار کیلومتر</p>
  <details><summary>جزئیات بررسی هر مدل</summary><p class="hint">${scanPolicy} بازهٔ آگهی‌ها برای ۲۰۷ و دنا ۱۴ روز و برای J7 و کوییک ۶ روز است.</p>
  ${kv(scanModels.map(([,label],i)=>{
    const r=checks[i]
@@ -314,6 +344,8 @@ function drawScan(){
 }
 async function scanFleet(){
  if(!hosted)return openPrivate('scan')
+ if(!demo){switchSet(true)}
+ if(originTab!=='all'){originTab='all';render()}
  if(scanState?.busy)return
  const state=scanState={busy:true,checks:[],rows:[],error:'',time:''}
  drawScan()
@@ -337,6 +369,7 @@ async function scanFleet(){
   }
   if(state.checks.length<scanModels.length)drawScan()
  }
+ reloadBoard()
  state.busy=false
  state.time=new Date().toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tehran'})+' تهران'
  drawScan()
@@ -363,8 +396,8 @@ function huntPanel(){
  ${nf('maxKm','سقف کارکرد (کیلومتر، ۰ یعنی بدون سقف)',f.maxKm)}
  ${nf('maxAge','حداکثر عمر آگهی (۱ تا ۳۰ روز)',f.maxAge,true)}
  ${field('minDiscount','حداقل درصد زیر میانگین (۰ تا ۳۰)',num(f.minDiscount),'inputmode="decimal" required maxlength="5"')}
- ${nf('minPeers','حداقل مشابه (۲ تا ۶)',f.minPeers,true)}
- ${nf('kmTolerance','اختلاف کارکرد (۱٬۰۰۰ تا ۵۰٬۰۰۰ کیلومتر)',f.kmTolerance,true)}
+ ${nf('minPeers','حداقل مشابه (۴ تا ۶)',f.minPeers,true)}
+ ${nf('kmTolerance','اختلاف کارکرد (۱٬۰۰۰ تا ۱۰٬۰۰۰ کیلومتر)',f.kmTolerance,true)}
  ${submit('جست‌وجو در دیوار','Search')}
  </div>
  <p class="hint">آخرین معیارهای جست‌وجو در همین مرورگر برای جست‌وجوی تک‌مدل ذخیره می‌شوند. ${btn('huntReset','بازنشانی معیارها','','text')}</p>
@@ -375,7 +408,7 @@ function huntPanel(){
   if(button.disabled)return
   const d=Object.fromEntries(new FormData(form)),args={query:d.query.trim()}
   if(!args.query)return toast('نام خودرو را بنویسید.')
-  for(const [k,min,max] of [['maxPrice',1,Number.MAX_SAFE_INTEGER],['maxKm',0,Number.MAX_SAFE_INTEGER],['maxAge',1,30],['minPeers',2,6],['kmTolerance',1000,50000],['minDiscount',0,30]]){
+  for(const [k,min,max] of [['maxPrice',1,Number.MAX_SAFE_INTEGER],['maxKm',0,Number.MAX_SAFE_INTEGER],['maxAge',1,30],['minPeers',4,6],['kmTolerance',1000,10000],['minDiscount',0,30]]){
    if(d[k]===''&&['maxPrice','maxKm'].includes(k))continue
    const v=k==='minDiscount'?Number(latin(d[k]).replace('٫','.')):numeric(d[k])
    if(!Number.isFinite(v)||v<min||v>max||!d[k].trim()){form.elements[k].focus();return toast('مقدار «'+form.elements[k].parentElement.textContent+'» را بررسی کنید.')}
@@ -408,7 +441,7 @@ function huntCard(a,i){
  <div class="visual">${img(a)}</div><div class="remoteinfo"><strong>${esc(a.title||title(a))}</strong>
  <p>${esc([a.area,a.color,fa(a.year),num(a.km)+' کیلومتر',date(a.posted)].filter(Boolean).join(' • '))}</p>
  <b>${amount(a.listedPrice)}</b>
- <p class="huntdiff">${num(a.discount)}٪ زیر میانگین ${num(a.peers.length)} آگهی مشابه (${amount(Math.round(a.average))})</p></div>
+ <p class="huntdiff">${a.valuation?num(a.valuation.points)+" از ۱۰۰ • ":""}${num(a.discount)}٪ زیر میانگین ${num(a.peers.length)} آگهی مشابه (${amount(Math.round(a.average))})</p></div>
  <div class="actions">${link(a.url,'اصل آگهی')}<button type="button" class="btn primary" data-hunt-index="${i}">جزئیات و انتشار</button></div></div>
  ${(a.warnings||[]).map(w=>`<p class="huntwarn">${esc(w)}</p>`).join('')}
  <details><summary>مشاهدهٔ آگهی‌های مشابه</summary>${a.peers.map(p=>`<div class="peer">${link(p.url,p.title||title(p))}<span>${num(p.km)} کیلومتر • ${date(p.posted)||'تاریخ نامشخص'}</span><b>${amount(asking(p))}</b></div>`).join('')}</details></article>`
@@ -570,6 +603,7 @@ async function inspect(a,send=false){
   detail(updated,review)
  }catch(e){
   if(waiting.isConnected&&pop.open){
+   if(e.message.includes('دیگر در دیوار')){reloadBoard();dialog('پایان آگهی',esc(e.message));return}
    if(a.model&&!send)detail(a,null,'نسخهٔ ذخیره‌شده • '+e.message)
    else dialog('دریافت آگهی',esc(e.message)+' '+link(a.url,'اصل آگهی'))
   }
@@ -601,7 +635,7 @@ function download(file,data,type){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=file;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 function library(){
- dialog('داده‌های این مرورگر',`<p>آگهی‌های من • ${num(mine.length)} مورد</p><p class="hint">آگهی‌های دیوار در ۲۹ آذر ۱۴۰۵ رصد و جدا از فهرست شخصی نگهداری شده‌اند. ذخیرهٔ این دستگاه با مرورگرهای دیگر همگام نمی‌شود.</p><div class="actions">${btn('switch','داده‌های من','CarFront','btn '+(!demo?'primary':''),'mine')+btn('switch','دیوار • ۲۹ آذر','Eye','btn '+(demo?'primary':''),'demo')}</div>
+ dialog('داده‌های این مرورگر',`<p>آگهی‌های من • ${num(mine.length)} مورد</p><p class="hint">فهرست شخصی جدا از شکارهای سایت است. ذخیرهٔ این دستگاه با مرورگرهای دیگر همگام نمی‌شود.</p><div class="actions">${btn('switch','داده‌های من','CarFront','btn '+(!demo?'primary':''),'mine')+btn('switch','فهرست دیوار','Eye','btn '+(demo?'primary':''),'demo')}</div>
  <h3>انتقال آگهی‌های من</h3><p class="hint">نسخهٔ پشتیبان شامل یادداشت‌ها و عکس‌های ذخیره‌شده است. هنگام بازیابی، داده‌های فعلی حفظ می‌شوند و موارد تکراری رد می‌شوند.</p>
  ${btn('backup','پشتیبان JSON','Download','btn')}<label class="field">افزودن از فایل پشتیبان<input type="file" id="restore" accept="application/json,.json"></label>`)
  $('#restore').onchange=async e=>{
@@ -633,7 +667,11 @@ document.addEventListener('change',e=>{if(e.target.dataset.compare&&!pick(e.targ
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b)return
  const {act,id}=b.dataset,a=lookup(id)
+ if(b.closest('.menu')&&pop.open)close()
  switch(act){
+ case 'more':options();break
+ case 'origin':originTab=id;render();reloadBoard();break
+ case 'refreshBoard':await mcp('shekar_channel').catch(()=>toast('کانال در دسترس نیست'));await reloadBoard();break
  case 'close':close();break
  case 'home':close();go('all');break
  case 'page':close();go(id);break
@@ -642,7 +680,7 @@ document.addEventListener('click',async e=>{
  case 'alerts':go('alerts');break
  case 'expand':{
   nightPanel=nightPanel===id?'':id
-  $('.dash').dataset.open=nightPanel
+  if(page!=='all')go('all');$('.dash').dataset.open=nightPanel
   document.querySelectorAll('.nightTabs button').forEach(el=>el.setAttribute('aria-expanded',String(el.dataset.id===nightPanel)))
   break
  }
@@ -651,10 +689,10 @@ document.addEventListener('click',async e=>{
  case 'filter':filter();break
  case 'reset':close();reset();render();break
  case 'add':edit();break
- case 'edit':a.demo?take({...a,demo:false}):edit(a);break
- case 'detail':inspect(a);break
- case 'book':if(update(db().map(x=>x.id===id?{...x,book:!x.book}:x))){render();if(pop.open)detail(lookup(id))}break
- case 'options':dialog(title(a),`<div class="menu">${btn('detail','جزئیات و مذاکره','Eye','',id)+btn('edit',a.demo?'ثبت در آگهی‌های من':'ویرایش آگهی','Pencil','',id)+btn('post','انتشار در کانال','Send','',id)+btn('delete','حذف آگهی','Trash2','danger',id)}</div>`);break
+ case 'edit':if(a?.checked)inspect(a);else if(a)a.demo?take({...a,demo:false}):edit(a);break
+ case 'detail':if(a)inspect(a);break
+ case 'book':if(!a)break;if(update(db().map(x=>x.id===id?{...x,book:!x.book}:x))){render();if(pop.open){const x=pop.querySelector('[data-act="book"]');if(x)x.outerHTML=book(lookup(id))}}break
+ case 'options':dialog(title(a),`<div class="menu">${btn('detail','جزئیات و مذاکره','Eye','',id)+btn('edit',a.demo?'ثبت در آگهی‌های من':'ویرایش آگهی','Pencil','',id)+btn('post','انتشار در کانال','Send','',id)+(liveBoard()?'':btn('delete','حذف آگهی','Trash2','danger',id))}</div>`);break
  case 'delete':dialog('حذف آگهی',`<p>«${esc(title(a))}» از این مرورگر حذف شود؟</p><div class="end">${btn('erase','حذف','Trash2','btn danger',id)+btn('close','انصراف',null,'btn')}</div>`);break
  case 'erase':if(update(db().filter(x=>x.id!==id))){picked=picked.filter(k=>k!==id);close();render();toast('آگهی حذف شد.')}break
  case 'remove':pick(id);compare();break
@@ -694,3 +732,10 @@ if(hosted&&['search','bot','channel','links'].includes(route)){
 if(hosted&&['hunt','manage'].includes(route))startHunt(route==='hunt')
 if(hosted&&route==='scan')scanFleet()
 if(hosted&&['car','review'].includes(route)&&/^[a-zA-Z0-9_-]{6,16}$/.test(params.get('q')||''))inspect({url:'https://divar.ir/v/'+params.get('q')},route==='review')
+
+if(hosted){
+ reloadBoard()
+ document.addEventListener('board-refresh',reloadBoard)
+ document.addEventListener('visibilitychange',reloadBoard)
+ setInterval(reloadBoard,90000)
+}
