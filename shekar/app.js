@@ -1,7 +1,7 @@
-import {parseBot} from './feed.js'
-import {icons} from './icons.js'
-import {date,iso,shift,today,fa,number as num,amount,numeric,grades,title,age,delta,total,sample,matches,assess,csv,same} from './core.js'
-import {publicUrl,formatPost,CHANNEL} from './post.js'
+import {parseBot} from './feed.js?v=8b762a8a22'
+import {icons} from './icons.js?v=03aa4c2ec0'
+import {date,iso,shift,today,fa,number as num,amount,numeric,grades,title,age,delta,total,sample,matches,assess,csv,same} from './core.js?v=75b1645fc0'
+import {publicUrl,formatPost,CHANNEL} from './post.js?v=bb8275a172'
 const $=s=>document.querySelector(s), pop=$('#pop'), app=$('#app')
 const esc=s=>String(s??'').replace(/[<>"'&]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const ico=(name,size=20)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]||''}</svg>`
@@ -263,7 +263,7 @@ function connections(){
  app.innerHTML=`<div class="top row"><h1>اتصالات</h1>${btn('home','آگهی‌ها','LayoutGrid','btn')}</div>
  <div class="panel setup"><h3>${ico('PlugZap')}واسط امن ${access?' • متصل':' • متصل نیست'}</h3>
  ${access?`<p class="hint">اتصال تا بسته شدن یا بازخوانی صفحه فعال است. ${esc(connection.telegram?.error)}</p><div class="actions">${btn('disconnect','قطع اتصال','Unplug','btn')+btn('refresh','بررسی اتصال','RefreshCw','btn')}</div>`:`<form id="pair">${field('base','نشانی واسط',localURL,'required dir="ltr" type="url" autocomplete="off"')+field('key','کلید موقت واسط','','type="password" dir="ltr" required autocomplete="off" placeholder="کلید چاپ‌شده در پنجرهٔ اجرا"')}${submit('اتصال','Cable')}</form>
- <details><summary>راهنمای اتصال لپ‌تاپ و آیفون</summary><ol><li><a href="Shekar-Bridge.zip" download>دریافت واسط ویندوز ${ico('Download',16)}</a> • فایل را از حالت فشرده خارج کنید. در ویندوز دارای Node.js ۲۲ یا جدیدتر، Start.cmd را اجرا کنید.</li>
+ <details><summary>راهنمای اتصال لپ‌تاپ و آیفون</summary><ol><li><a href="Shekar-Bridge.zip?v=7285f62c1c" download>دریافت واسط ویندوز ${ico('Download',16)}</a> • فایل را از حالت فشرده خارج کنید. در ویندوز دارای Node.js ۲۲ یا جدیدتر، Start.cmd را اجرا کنید.</li>
  <li>برای دیوار، واسط از نصب محلی MCP استفاده می‌کند. خواندن پیام‌های عمومی کانال به توکن نیاز ندارد. برای ربات، فایل یا نشانی خروجی فقط‌خواندنی را در تنظیمات خود واسط مشخص کنید.</li>
  <li>در همین لپ‌تاپ، نشانی پیش‌فرض و کلید موقت را وارد کنید. برای آیفون، نشانی HTTPS خصوصی میزبان واسط لازم است. کلید را فقط به میزبان خودتان بدهید.</li><li>توکن تلگرام فقط روی میزبان واسط وارد می‌شود. هیچ توکنی را در فرم سایت وارد نکنید.</li></ol></details>`}
  </div>
