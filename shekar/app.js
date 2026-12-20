@@ -14,6 +14,11 @@ let timeout
 function toast(t){clearTimeout(timeout);let el=$('#toast');(pop.open?pop:document.body).append(el);el.hidden=false;el.textContent=t;timeout=setTimeout(()=>{el.hidden=true;document.body.append(el)},4000)}
 function persist(k,v){try{localStorage.setItem(storeKey+k,JSON.stringify(v));return true}catch{toast('فضای مرورگر کافی نیست. حجم عکس را کم کنید یا از داده‌ها خروجی بگیرید.');return false}}
 let mine=saved('mine',[]),demo=saved('showDemo',!mine.length),demos=saved('divar20261220',sample()),mode=saved('mode','grid')
+let nightPanel=new URLSearchParams(location.search).get('open')==='debug'?'bot':''
+function dashboard(){
+ const toggle=(id,label)=>'<button type="button" data-act="expand" data-id="'+id+'" aria-expanded="'+(nightPanel===id)+'" aria-controls="fold-'+id+'">'+label+'<svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5 8 5 5 5-5"/></svg></button>'
+ return '<div class="dash" data-open="'+nightPanel+'"><div class="nightTabs">'+toggle('stats',quick?esc(measures()[+quick][0]):'آمار آگهی‌ها')+toggle('bot','شکارهای ربات و گزارش‌ها')+'</div><div id="fold-stats">'+overview()+'</div>'+huntBar()+'</div>'
+}
 let page='all',sort='new',q='',filters={},picked=[],quick='',visible=[],remoteRows=[],busy=false
 const db=()=>demo?demos:mine
 const lookup=id=>db().find(a=>a.id===id)
@@ -110,7 +115,7 @@ function render(){
  if(page==='compare')return compare()
  let count=Object.values(filters).filter(Boolean).length
  app.innerHTML=`<div class="top row"><div class="title"><h1>${page==='saved'?'نشان‌شده‌ها':page==='alerts'?'هشدارهای آگهی': 'آگهی‌های خودرو'}</h1>${btn('library',demo?'دیوار • ۲۹ آذر':'داده‌های من',null,'sample')}</div><div class="actions">${btn('add','ثبت آگهی','Plus','btn primary')+btn('export','خروجی CSV','Download','btn')}</div></div>
- ${page==='all'?overview()+huntBar():''}
+ ${page==='all'?dashboard():''}
  <section class="tools">
  <label class="search">${ico('Search',22)}<input id="q" type="search" aria-label="جست‌وجو" placeholder="جست‌وجوی خودرو، مدل، سال و ..." value="${esc(q)}">${btn('live','دیوار','Search','text live')}</label>
  ${btn('filter','فیلترها'+(count?' ('+num(count)+')':''),'SlidersHorizontal','btn filter'+(count?' on':''))}
@@ -270,7 +275,7 @@ const scanModels=[['207','۲۰۷'],['dena','دنا'],['j7','J7'],['quick','کو�
 let scanState=null
 const scanPolicy='برای هر مدل تا ۳۰ نتیجهٔ فعلی دیوار و موارد باقی‌مانده از قبل بررسی می‌شود. در هر بازهٔ ۱۵ دقیقه‌ای حداکثر ۱۶ درخواست جزئیات برای هر مدل ارسال می‌شود. اطلاعات معتبر ذخیره‌شده دوباره استفاده می‌شود.'
 function huntBar(){
- return `<div class="huntbar"><div><strong>شکار خودرو در مشهد</strong><p>۲۰۷، دنا، J7 و کوییک • ${hosted?'بدون انتشار در کانال':'ورود به سایت خصوصی'}</p></div><div class="actions">${btn('scan','پایش ۴ خودرو','Search','btn primary')+btn('hunt','تک‌مدل','','btn')+btn('manage','مدیریت MCP','SlidersHorizontal','btn')}</div></div><section id="scanResults" hidden aria-label="نتایج پایش دستی"></section><section id="bot-hunts"></section>`
+ return `<div class="huntbar"><div><strong>شکار خودرو در مشهد</strong><p>۲۰۷، دنا، J7 و کوییک • ${hosted?'بدون انتشار در کانال':'ورود به سایت خصوصی'}</p></div><div class="actions">${btn('scan','پایش ۴ خودرو','Search','btn primary')+btn('hunt','تک‌مدل','','btn')+btn('manage','مدیریت MCP','SlidersHorizontal','btn')}</div></div><section id="scanResults" hidden aria-label="نتایج پایش دستی"></section><div id="fold-bot"><section id="bot-hunts"></section></div>`
 }
 function scanCoverage(records){
  const known=records.filter(r=>!r.error)
@@ -629,6 +634,12 @@ document.addEventListener('click',async e=>{
  case 'library':library();break
  case 'switch':close();switchSet(id==='demo');break
  case 'alerts':go('alerts');break
+ case 'expand':{
+  nightPanel=nightPanel===id?'':id
+  $('.dash').dataset.open=nightPanel
+  document.querySelectorAll('.nightTabs button').forEach(el=>el.setAttribute('aria-expanded',String(el.dataset.id===nightPanel)))
+  break
+ }
  case 'metric':{let old=quick;reset();quick=id==='0'||old===id?'':id;render();break}
  case 'mode':mode=id;persist('mode',mode);render();break
  case 'filter':filter();break

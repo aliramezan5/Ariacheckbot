@@ -223,10 +223,10 @@ pre{font:inherit;white-space:pre-wrap;padding:18px;background:#f0f7f5;border-rad
  https://github.com/primer/primitives/blob/1aac1ff0281f01629cdab35f41a412b079f6452c/src/tokens/base/color/dark/dark.json5 */
 :root[data-theme=dark]{
  color-scheme:dark;
- --bg:#0d1117;--surface:#151b23;--raised:#212830;--input:#0d1117;
- --ink:#f0f6fc;--secondary:#d1d7e0;--muted:#b7bdc8;--line:#2f3742;--edge:#3d444d;
- --accent:#57e5ca;--deep:#adf8e7;--tint:#133331;--contrast:#032922;
- --positive:#7ee787;--negative:#ff938a;--warning:#ffc680;
+ --bg:#14171b;--surface:#1d2126;--raised:#252a30;--input:#14171b;
+ --ink:#d6d9dc;--secondary:#bdc3ca;--muted:#a1a9b2;--line:#2b3036;--edge:#373f47;
+ --accent:#92b9ae;--deep:#bdcec9;--tint:#253530;--contrast:#14211f;
+ --positive:#93b79d;--negative:#db9f99;--warning:#cfb795;
  scrollbar-color:var(--edge) var(--bg)
 }
 :root[data-theme=dark] :is(header,.metric,.card,.table,.panel,.empty,dialog,.dh,.bot-rail a),:root[data-theme=dark] #dock{background-color:var(--surface);box-shadow:0 3px 12px #02090e17}
@@ -244,7 +244,7 @@ pre{font:inherit;white-space:pre-wrap;padding:18px;background:#f0f7f5;border-rad
 :root[data-theme=dark] select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23cbd8dd' stroke-width='1.8' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
 :root[data-theme=dark] :is(input,textarea)::placeholder{color:#98aeb8}
 :root[data-theme=dark] :is(.btn.primary,.views .active,nav b){background:var(--accent);color:var(--contrast)}
-:root[data-theme=dark] .btn.primary:hover{background:#91f0db;border-color:#91f0db}
+:root[data-theme=dark] .btn.primary:hover{background:#3a6056;border-color:#527c70}
 
 :root[data-theme=dark] :is(.cardfoot,.carname span,th,td){border-color:var(--line)}
 :root[data-theme=dark] .card:hover{border-color:var(--edge);box-shadow:0 8px 26px #0003}
@@ -255,7 +255,7 @@ pre{font:inherit;white-space:pre-wrap;padding:18px;background:#f0f7f5;border-rad
 :root[data-theme=dark] :is(.c1 svg,.huntwarn){color:var(--warning)}
 :root[data-theme=dark] :is(.c2 svg,.change.up,.danger){color:var(--negative)}
 :root[data-theme=dark] :is(.tags small,.notice){color:var(--warning);background:#3a2c1c}
-:root[data-theme=dark] .huntbar{background:linear-gradient(112deg,#152833,#10342f);border-color:#29524e}
+:root[data-theme=dark] .huntbar{background:var(--surface);border-color:var(--line)}
 :root[data-theme=dark] dialog{border:1px solid var(--edge);box-shadow:0 24px 80px #0008}
 :root[data-theme=dark] dialog::backdrop{background:#02070bc9}
 :root[data-theme=dark] .end{background:#141f27f7}
