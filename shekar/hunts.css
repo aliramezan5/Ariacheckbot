@@ -25,3 +25,8 @@
 .diagnostic details{border-top:1px solid var(--line)}
 .diagnostic .huntwarn{color:var(--warning,#8a4608)}
 @media(max-width:645px){.diagnostic .queue-items{grid-template-columns:repeat(2,minmax(0,1fr))}.diagnostic>div{padding-inline:10px}.diagnostic>summary{padding-inline:10px}}
+
+:root[data-theme=dark] .diagnostic .queue-items strong{display:block;margin:3px 0}
+:root[data-theme=dark] .diagnostic .queue-items strong:before{display:none}
+.diagnostic .queue-items>div{display:flex;flex-direction:column;align-items:start;gap:2px}
+.diagnostic .queue-items small{font-size:.78rem;line-height:1.6}
