@@ -44,6 +44,58 @@ function link(parent,url,label){
  a.rel='noopener noreferrer'
  return a
 }
+const modelLabels={'207':'پژو ۲۰۷',dena:'دنا',quick:'کوییک',j7:'J7'}
+const stageLabels={interrupted:'اجرای ناتمام',running:'در حال بررسی',ok:'موفق',check_detail:'جزئیات نامعتبر',check_index:'ثبت آگهی',check_journal:'ثبت گزارش',check_search:'دریافت از دیوار',check_channel:'خواندن کانال',check_revalidation:'استعلام مجدد',check_photo:'دریافت عکس',check_permission:'مجوز ربات',check_claim:'کنترل تکرار',check_stage:'ذخیرهٔ تصویر',check_telegram:'رسید تلگرام نامشخص',check_site:'ثبت در سایت',check_receipt:'ثبت رسید',sending:'در انتظار تأیید تلگرام',sent:'منتشر شده'}
+const clock=t=>new Date(t).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tehran'})
+const count=n=>Number(n||0).toLocaleString('fa-IR')
+let debugData,debugOpen=new URLSearchParams(location.search).get('open')==='debug',scrolled=false
+function debugPanel(host){
+ if(!live)return
+ const box=add(host,'details')
+ box.className='diagnostic'
+ box.id='diagnostics'
+ box.open=debugOpen
+ box.ontoggle=()=>{if(box.isConnected)debugOpen=box.open}
+ const d=debugData
+ const total=d?.queues?.reduce((n,q)=>n+q.count,0)
+ const sum=add(box,'summary','صف و خطایابی')
+ add(sum,'span',!d?(busy?'دریافت گزارش…':'گزارش در دسترس نیست'):count(total)+' آگهی در صف')
+ if(!d)return
+ const body=add(box,'div')
+ const strip=add(body,'div')
+ strip.className='queue-items'
+ for(const q of d.queues){
+  const item=add(strip,'div')
+  add(item,'b',modelLabels[q.model])
+  add(item,'strong',count(q.count))
+  add(item,'small',q.count?(Date.parse(q.due)>Date.now()?'از ساعت '+clock(q.due):'آمادهٔ بررسی'):'صف خالی')
+ }
+ add(body,'p','زمان تهران • بازبینی صف هر دقیقه • نوبت بعدی هر مدل پس از ۱۵ دقیقه و با رعایت محدودیت دیوار')
+ if(d.cooldown)add(body,'p','توقف درخواست‌ها تا '+clock(d.cooldown)).className='huntwarn'
+ else if(d.busy)add(body,'p','پایش در حال اجراست.')
+ add(body,'p','پایگاه دادهٔ سایت • '+count(d.db.total)+' شناسهٔ یکتا • '+count(d.db.checked)+' بررسی‌شده')
+ const title=add(body,'h3','گزارش اجراها')
+ if(!d.runs.length)add(body,'p','هنوز اجرایی در دفتر گزارش جدید ثبت نشده است.')
+ for(const r of d.runs){
+  const line=add(body,'details')
+  const hour=new Date(r.started).toLocaleString('fa-IR',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tehran'})
+  const label=r.origin==='queue'?'تکمیل صف':r.origin==='timer'?'دوساعته':r.origin==='manual'?'دستی':'ربات'
+  const summary=add(line,'summary',modelLabels[r.model]+' • '+label+' • '+hour)
+  const tag=add(summary,'span',stageLabels[r.state]||'نیازمند بررسی')
+  if(!['ok','running'].includes(r.state))tag.className='huntwarn'
+  add(line,'p',count(r.fetched)+' درخواست جزئیات • '+count(r.cached)+' از حافظه • '+count(r.expired)+' حذف‌شده • '+count(r.failed)+' ناموفق • '+count(r.remaining)+' در صف')
+  add(line,'p',count(r.candidates)+' نامزد • '+count(r.duplicates)+' تکراری • '+count(r.skipped)+' رد در بازبینی • '+count(r.published?.length)+' انتشار')
+  for(const [reason,n] of Object.entries(r.rejected||{}))add(line,'div',reason+' • '+count(n))
+  for(const p of r.published||[])if(/^https:\/\/t\.me\/shekar_khodro_mashhad\/\d+$/.test(p.url))link(line,p.url,'پست تلگرام ↗')
+ }
+ if(d.posts.length)add(body,'h3','رسیدهای ربات')
+ for(const p of d.posts){
+  const line=add(body,'p',p.token+' • '+(stageLabels[p.state]||'نامشخص')+' ')
+  if(p.message_id)link(line,channel+p.message_id,'مشاهده در کانال ↗')
+ }
+ if(debugOpen&&!scrolled){scrolled=true;box.scrollIntoView({block:'start'})}
+}
+
 function draw(){
  const host=getPanel()
  if(!host)return
@@ -61,6 +113,8 @@ function draw(){
   b.onclick=refresh
  }else link(head,site+'/?open=channel','دریافت زنده')
  link(head,'https://t.me/s/shekar_khodro_mashhad','کل کانال ↗')
+ if(live)debugPanel(host)
+ else link(head,site+'/?open=debug','صف و خطایابی')
  if(live&&patrols.length){
   const line=add(host,'details')
   add(line,'summary','آخرین پایش خودکار مشهد • هر ۲ ساعت')
@@ -115,6 +169,8 @@ async function refresh(){
  draw()
  const control=new AbortController(),timer=setTimeout(()=>control.abort(),20000)
  try{
+  debugOpen=document.getElementById("diagnostics")?.open??debugOpen
+  debugData=await fetch("/api/debug",{signal:control.signal}).then(r=>r.ok?r.json():null).then(d=>d?.queues&&d?.db&&d?.runs&&d?.posts?d:null).catch(()=>null)
   patrols=await fetch('/api/patrol',{signal:control.signal}).then(r=>r.json()).then(x=>x.reports||[]).catch(()=>[])
   const receipts=await fetch('/api/receipts',{cache:'no-store',signal:control.signal}).then(r=>r.ok?r.json():[]).catch(()=>[])
   if(receipts.length)rows=[...new Map([...rows,...receipts].map(x=>[x[0],x])).values()].sort((a,b)=>b[0]-a[0]).slice(0,6)
@@ -126,7 +182,7 @@ async function refresh(){
   for(const row of receipts){
    const current=merged.get(row[0])
    row[4] ||= current?.[4]
-   row[6]=current?.[6]
+   row[6] ||= current?.[6]
    merged.set(row[0],row)
   }
   if(!merged.has(202)&&Math.max(0,...merged.keys())<=207)merged.set(202,snapshot[0])
@@ -139,7 +195,7 @@ function mount(){
  const panel=getPanel()
  if(!panel)return
  if(panel!==active)draw()
- if(live&&Date.now()-updated>=300000)refresh()
+ if(live&&Date.now()-updated>=(debugOpen?60000:300000))refresh()
 }
 new MutationObserver(mount).observe(document.getElementById('app'),{childList:true})
 if(live){

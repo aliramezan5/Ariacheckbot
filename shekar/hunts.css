@@ -12,3 +12,16 @@
 .bot-rail img{flex:none;width:74px;height:66px;object-fit:cover;border-radius:8px}
 @media(max-width:620px){.bot-stream{margin:12px 0}.bot-stream>div:first-child{gap:4px 12px}.bot-stream>div:first-child span{order:4;flex-basis:100%}.bot-stream strong{margin-inline-end:auto}.bot-rail a{flex-basis:90%;padding:10px}.bot-rail{gap:8px}}
 .bot-stream details{padding:6px 2px}.bot-stream details p{white-space:pre-line;overflow-wrap:anywhere;line-height:1.9}
+.bot-stream .diagnostic{margin:6px 0 12px;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface,#fff);overflow:hidden;scroll-margin-top:12px}
+.diagnostic>div{padding:0 16px 14px}
+.diagnostic summary{cursor:pointer;font-weight:650;line-height:1.9}
+.diagnostic>summary{padding:11px 16px;color:var(--accent)}
+.diagnostic summary span{display:inline-block;margin-inline-start:10px;padding:1px 10px;background:var(--tint);border-radius:20px;font-size:.79rem}
+.diagnostic .queue-items{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.queue-items>div{padding:10px;border-radius:11px;background:var(--raised,#f3f7f7)}
+.queue-items strong{display:block;font-size:1.5rem;color:var(--accent)}
+.queue-items small,.diagnostic p{color:var(--muted)}
+.diagnostic h3{margin:12px 0 6px}
+.diagnostic details{border-top:1px solid var(--line)}
+.diagnostic .huntwarn{color:var(--warning,#8a4608)}
+@media(max-width:645px){.diagnostic .queue-items{grid-template-columns:repeat(2,minmax(0,1fr))}.diagnostic>div{padding-inline:10px}.diagnostic>summary{padding-inline:10px}}
