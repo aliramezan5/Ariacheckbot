@@ -1,0 +1,13 @@
+.bot-stream{margin:16px 0;font-size:.85rem;min-width:0;scroll-margin-top:20px}
+.bot-stream>div:first-child{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding-bottom:8px}
+.bot-stream strong{font-size:1rem}
+.bot-stream>div:first-child span{margin-inline-end:auto;color:var(--muted);font-size:.77rem}
+.bot-stream button{color:var(--accent);min-height:30px}
+.bot-rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:3px 2px 8px;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
+.bot-rail a{flex:0 0 max(290px,calc((100% - 24px)/3));scroll-snap-align:start;border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:#fff;gap:12px;min-width:0}
+.bot-rail a:hover,.bot-rail a:focus-visible{border-color:var(--accent);background:var(--tint);text-decoration:none;outline-offset:-2px}
+.bot-rail a div{min-width:0;width:100%}
+.bot-rail b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);margin-bottom:3px}
+.bot-rail small{font-size:.74rem;color:var(--muted);font-weight:450;margin-inline-start:12px;white-space:nowrap}
+.bot-rail img{width:56px;height:50px;object-fit:cover;border-radius:8px}
+@media(max-width:620px){.bot-stream{margin:12px 0}.bot-stream>div:first-child{gap:4px 12px}.bot-stream>div:first-child span{order:4;flex-basis:100%}.bot-stream strong{margin-inline-end:auto}.bot-rail a{flex-basis:90%;padding:10px}.bot-rail{gap:8px}}

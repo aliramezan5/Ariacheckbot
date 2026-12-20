@@ -1,6 +1,6 @@
 import {parseBot} from './feed.js?v=8b762a8a22'
 import {icons} from './icons.js?v=03aa4c2ec0'
-import {date,iso,shift,today,fa,number as num,amount,numeric,grades,title,age,delta,total,sample,matches,assess,csv,same} from './core.js?v=6a18cdbf14'
+import {latin,date,iso,shift,today,fa,number as num,amount,numeric,grades,title,age,delta,total,sample,matches,assess,csv,same} from './core.js?v=6a18cdbf14'
 import {publicUrl,formatPost,CHANNEL} from './post.js?v=bb8275a172'
 const $=s=>document.querySelector(s), pop=$('#pop'), app=$('#app')
 const esc=s=>String(s??'').replace(/[<>"'&]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -105,11 +105,12 @@ function dock(){
 }
 function render(){
  measure();nav()
+ if(page==='hunter')return huntPanel()
  if(page==='links')return connections()
  if(page==='compare')return compare()
  let count=Object.values(filters).filter(Boolean).length
  app.innerHTML=`<div class="top row"><div class="title"><h1>${page==='saved'?'نشان‌شده‌ها':page==='alerts'?'هشدارهای آگهی': 'آگهی‌های خودرو'}</h1>${btn('library',demo?'دیوار • ۲۹ آذر':'داده‌های من',null,'sample')}</div><div class="actions">${btn('add','ثبت آگهی','Plus','btn primary')+btn('export','خروجی CSV','Download','btn')}</div></div>
- ${page==='all'?overview():''}
+ ${page==='all'?overview()+huntBar():''}
  <section class="tools">
  <label class="search">${ico('Search',22)}<input id="q" type="search" aria-label="جست‌وجو" placeholder="جست‌وجوی خودرو، مدل، سال و ..." value="${esc(q)}">${btn('live','دیوار','Search','text live')}</label>
  ${btn('filter','فیلترها'+(count?' ('+num(count)+')':''),'SlidersHorizontal','btn filter'+(count?' on':''))}
@@ -262,7 +263,78 @@ let access=null,connection=null,sourceName='',collage='',busyPost=false
 
 const privateSite='https://shekar-mashhad-garage.alirmzzz.chatgpt.site'
 const hosted=location.origin===privateSite||document.documentElement.dataset.hosted==='1'
-let botCredential='',lastQuery=''
+const huntDefaults={query:'کی ام سی J7',maxAge:7,minDiscount:2,minPeers:2,kmTolerance:10000}
+let huntFilters={...huntDefaults,...saved('hunt',{})}
+function huntBar(){
+ return `<div class="huntbar"><div><strong>شکار خودرو در مشهد</strong><p>مقایسهٔ قیمت • ${hosted?esc(huntFilters.query):'ورود به سایت خصوصی'}</p></div><div class="actions">${btn('hunt','شکار یک‌کلیکی','Search','btn primary')+btn('manage','مدیریت MCP','SlidersHorizontal','btn')}</div></div><section id="bot-hunts"></section>`
+}
+function startHunt(run){
+ if(!hosted)return openPrivate(run?'hunt':'manage')
+ go('hunter')
+ if(run)$('#huntForm').requestSubmit()
+}
+function huntPanel(){
+ const f=huntFilters
+ app.innerHTML=`<div class="top row"><h1>مدیریت شکار با MCP دیوار</h1>${btn('home','بازگشت به آگهی‌ها','LayoutGrid','btn')}</div>
+ <section class="panel"><form id="huntForm">
+ <div class="actions">${['کی ام سی J7','پژو ۲۰۷','دنا پلاس','کوییک'].map(x=>btn('huntModel',x,'','sample',x)).join('')}</div>
+ <div class="fields">
+ ${field('query','خودرو در مشهد',f.query,'required maxlength="70" dir="auto"')}
+ ${nf('maxPrice','سقف مبلغ آگهی (تومان)',f.maxPrice)}
+ ${nf('maxKm','سقف کارکرد (کیلومتر، ۰ یعنی بدون سقف)',f.maxKm)}
+ ${nf('maxAge','حداکثر عمر آگهی (۱ تا ۳۰ روز)',f.maxAge,true)}
+ ${field('minDiscount','حداقل درصد زیر میانگین (۰ تا ۳۰)',num(f.minDiscount),'inputmode="decimal" required maxlength="5"')}
+ ${nf('minPeers','حداقل مشابه (۲ تا ۶)',f.minPeers,true)}
+ ${nf('kmTolerance','اختلاف کارکرد (۱٬۰۰۰ تا ۵۰٬۰۰۰ کیلومتر)',f.kmTolerance,true)}
+ ${submit('جست‌وجو در دیوار','Search')}
+ </div>
+ <p class="hint">آخرین معیارهای جست‌وجو در همین مرورگر برای شکار یک‌کلیکی ذخیره می‌شوند. ${btn('huntReset','بازنشانی معیارها','','text')}</p>
+ </form></section><div id="huntOutput" role="status" aria-live="polite"></div>`
+ const form=$('#huntForm'),box=$('#huntOutput'),button=form.querySelector('[type=submit]')
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  if(button.disabled)return
+  const d=Object.fromEntries(new FormData(form)),args={query:d.query.trim()}
+  if(!args.query)return toast('نام خودرو را بنویسید.')
+  for(const [k,min,max] of [['maxPrice',1,Number.MAX_SAFE_INTEGER],['maxKm',0,Number.MAX_SAFE_INTEGER],['maxAge',1,30],['minPeers',2,6],['kmTolerance',1000,50000],['minDiscount',0,30]]){
+   if(d[k]===''&&['maxPrice','maxKm'].includes(k))continue
+   const v=k==='minDiscount'?Number(latin(d[k]).replace('٫','.')):numeric(d[k])
+   if(!Number.isFinite(v)||v<min||v>max||!d[k].trim()){form.elements[k].focus();return toast('مقدار «'+form.elements[k].parentElement.textContent+'» را بررسی کنید.')}
+   args[k]=v
+  }
+  huntFilters=args
+  persist('hunt',args)
+  for(const item of form.elements)item.disabled=true
+  box.textContent='در حال بررسی آگهی‌های مشهد و مقایسه با خودروهای مشابه…'
+  box.scrollIntoView({block:'nearest'})
+  try{
+   const result=await mcp('shekar_hunt',args)
+   if(!box.isConnected)return
+   const rows=result.listings,why=Object.entries(result.rejected||{}).filter(([,n])=>n>0)
+   box.innerHTML=`<h2>${num(rows.length)} پیشنهاد از ${num(result.scanned)} آگهی • ${esc(args.query)}</h2>
+   <p class="hint">${num(result.eligible)} آگهی واجد شرایط مقایسه • حداکثر ۱۲ آگهی با اولویت کارکرد کمتر از ۲۴ نتیجهٔ اول مشهد • قیمت و وضعیت خودرو تأیید نشده</p>
+   ${rows.length?rows.map(huntCard).join(''):'<p>گزینه‌ای با این معیارها پیدا نشد. مدل یا محدودهٔ کارکرد را تغییر دهید.</p>'}
+   ${why.length?`<details ${rows.length?'':'open'}><summary>دلایل کنار گذاشتن آگهی‌ها</summary>${kv(why.map(([reason,n])=>[reason,num(n)]))}</details>`:''}`
+   box.querySelectorAll('[data-hunt-index]').forEach(b=>b.onclick=()=>{
+    const {peers,average,warnings,discount,...row}=rows[+b.dataset.huntIndex]
+    take({...row,source:'دیوار',terms:null,imported:true,verified:false})
+   })
+   box.scrollIntoView({block:'start'})
+  }catch(err){box.textContent=err.message}
+  finally{for(const item of form.elements)item.disabled=false}
+ }
+}
+function huntCard(a,i){
+ return `<article class="panel huntcard"><div class="peer remote">
+ <div class="visual">${img(a)}</div><div class="remoteinfo"><strong>${esc(a.title||title(a))}</strong>
+ <p>${esc([a.area,a.color,fa(a.year),num(a.km)+' کیلومتر',date(a.posted)].filter(Boolean).join(' • '))}</p>
+ <b>${amount(a.listedPrice)}</b> • تأیید نشده
+ <p class="huntdiff">${num(a.discount)}٪ زیر میانگین ${num(a.peers.length)} آگهی مشابه (${amount(Math.round(a.average))})</p></div>
+ <div class="actions">${link(a.url,'اصل آگهی')}<button type="button" class="btn primary" data-hunt-index="${i}">بررسی و ثبت</button></div></div>
+ ${(a.warnings||[]).map(w=>`<p class="huntwarn">${esc(w)}</p>`).join('')}
+ <details><summary>مشاهدهٔ آگهی‌های مشابه</summary>${a.peers.map(p=>`<div class="peer">${link(p.url,p.title||title(p))}<span>${num(p.km)} کیلومتر • ${date(p.posted)||'تاریخ نامشخص'}</span><b>${amount(asking(p))}</b></div>`).join('')}</details></article>`
+}
+let lastQuery=''
 function openPrivate(type,query=''){
  const target=new URL(privateSite)
  target.searchParams.set('open',type)
@@ -284,30 +356,38 @@ async function mcp(name,args={}){
 }
 async function botAction(action,data={}){
  if(!hosted)throw Error('اتصال ربات فقط در سایت خصوصی امکان دارد.')
- return cloud('telegram/'+action,{...data,credential:botCredential})
+ return cloud('telegram/'+action,data)
 }
-async function authorize(credential){
- if(busy)return
- busy=true
- botCredential=credential;connection=null
- const status=$('#botState')
- status.textContent='بررسی هویت و مجوز کانال…'
- try{
- let telegram=await botAction('status')
- connection={telegram};if(page==='links'){connections();$('#botState')?.scrollIntoView({block:'center'})}
- }catch(e){botCredential='';status.textContent=e.message}
- finally{busy=false}
+let checkingBot=null, statusError=''
+function authorize(){
+ if(!hosted||access)return
+ if(checkingBot)return checkingBot
+ statusError=''
+ checkingBot=botAction('status').then(telegram=>{
+  if(!access)connection={telegram}
+  return telegram
+ }).catch(e=>{if(!access){connection=null;statusError=e.message}}).finally(()=>{
+  checkingBot=null
+  if(page==='links'&&!access)renderBot()
+ })
+ return checkingBot
 }
-window.addEventListener('pagehide',()=>{botCredential='';if(!access)connection=null;const el=$('#botKey');if(el)el.value=''})
-window.addEventListener('pageshow',e=>{if(e.persisted&&page==='links')connections()})
+function renderBot(){
+ const el=$('#serverBot')
+ if(!el)return
+ el.innerHTML=botPanel()
+ const auth=$('#channelPermission')
+ if(auth)auth.textContent=connection?.telegram?.canPost?'مجوز انتشار تأیید شد':checkingBot?'در حال بررسی مجوز':'مجوز انتشار تأیید نشده'
+ if($('#inbox'))$('#inbox').onsubmit=e=>{e.preventDefault();if(!e.target.elements.idle.checked)return toast('ابتدا وضعیت صف را تأیید کنید.');feed('bot',{pollerIdle:true})}
+}
+window.addEventListener('pageshow',e=>{if(e.persisted&&!access&&hosted){connection=null;authorize()}})
 function botPanel(){
  if(access)return connection?.telegram?.feed?'خروجی ربات به واسط متصل است.':'فایل خروجی ربات را انتخاب کنید.'
  if(!hosted)return `اتصال BotFather فقط در نسخهٔ خصوصی سایت انجام می‌شود.<br>${btn('privateBot','ورود به سایت خصوصی','Bot','btn')}`
  const tg=connection?.telegram
  return tg?`<div id="botState"><bdi>${esc(tg.bot)}</bdi><p class="hint">${tg.canPost?'مجوز انتشار بررسی و تأیید شد.':'مجوز انتشار تأیید نشد.'} ${tg.webhook?'وب‌هوک فعال است. دریافت پیام‌ها از مسیر فعلی ربات ادامه دارد.':''}</p></div>
  ${!tg.webhook?`<form id="inbox">${check('idle','هیچ برنامه‌ای در حال خواندن صف ربات نیست',false)}${submit('خواندن صف کانال','Download')}</form>`:''}
- ${btn('exitBot','قطع ارتباط ربات','Unplug','text')}`:`<form id="telegram" autocomplete="off"><label class="field">توکن فعلی در BotFather<input name="credential" id="botKey" type="password" required dir="ltr" spellcheck="false" autocomplete="off" autocorrect="off" maxlength="128"></label>
- <p class="hint">فقط برای همین صفحه، از طریق سرور خصوصی به تلگرام ارسال می‌شود. در سایت ذخیره نمی‌شود. فقط توکن ربات <bdi>@ShekarKhodroMashhadTestBot</bdi> را وارد کنید.</p>${submit('بررسی ربات و مجوز کانال','Cable')}<p role="status" id="botState"></p></form>`
+ ${btn('checkBot','بررسی دوباره','RefreshCw','text')}`:`<p id="botState" role="status">${esc(statusError||'در حال بررسی هویت ربات و مجوز انتشار از سرور خصوصی…')}</p>${statusError?btn('checkBot','تلاش دوباره','RefreshCw','btn'):''}`
 }
 const localURL='http://127.0.0.1:8787'
 async function call(path,body={},auth=access){
@@ -330,8 +410,8 @@ function connections(){
  app.innerHTML=`<div class="top row"><h1>اتصالات</h1>${btn('home','آگهی‌ها','LayoutGrid','btn')}</div>
  <div class="sources">
  ${sourceBlock('Search','دیوار مشهد',access?'واسط شخصی و MCP لپ‌تاپ':hosted?'جست‌وجوی مستقیم با MCP سایت • بدون نیاز به لپ‌تاپ':'جست‌وجو در نسخهٔ خصوصی سایت باز می‌شود.',`<form id="dv"><input name="term" value="${esc(lastQuery)}" placeholder="مثلاً دنا پلاس" aria-label="جست‌وجوی دیوار" maxlength="90">${submit('جست‌وجو','Search')}</form>`)}
- ${sourceBlock('Send','کانال شکار خودرو',link('https://t.me/s/shekar_khodro_mashhad','مشاهدهٔ کانال')+' • '+(connection?.telegram?.canPost?'مجوز ارسال تأیید شد':'مجوز ارسال تأیید نشده'),btn('feed','خواندن پیام‌های اخیر','Download','btn','channel'))}
- ${sourceBlock('Bot','ربات تلگرام','BotFather',botPanel()+(access?btn('feed','خواندن خروجی ربات','Download','btn','bot'):'')+'<label class="field fromfile">انتخاب خروجی JSON ربات از دستگاه<input id="botjson" type="file" accept=".json,application/json"></label>')}
+ ${sourceBlock('Send','کانال شکار خودرو',link('https://t.me/s/shekar_khodro_mashhad','مشاهدهٔ کانال')+' • '+'<span id="channelPermission"></span>',btn('feed','خواندن پیام‌های اخیر','Download','btn','channel'))}
+ ${sourceBlock('Bot','ربات تلگرام','BotFather','<div id="serverBot">'+botPanel()+'</div>'+(access?btn('feed','خواندن خروجی ربات','Download','btn','bot'):'')+'<label class="field fromfile">انتخاب خروجی JSON ربات از دستگاه<input id="botjson" type="file" accept=".json,application/json"></label>')}
  </div><div id="remote" role="status"></div>
  <details class="extras" ${access?'open':''}><summary>اتصال اختیاری به واسط لپ‌تاپ</summary>
  <div class="panel setup"><h3>${ico('PlugZap')}واسط روی لپ‌تاپ ${access?' • متصل':' • متصل نیست'}</h3>
@@ -341,8 +421,8 @@ function connections(){
  <li>در همین لپ‌تاپ، نشانی پیش‌فرض و کلید موقت را وارد کنید. برای آیفون، نشانی HTTPS خصوصی میزبان واسط لازم است. کلید را فقط به میزبان خودتان بدهید.</li><li>توکن تلگرام فقط روی میزبان واسط وارد می‌شود. توکن ربات را در فرم واسط وارد نکنید.</li></ol></details>`}
  </div>
 </details>`
- if($('#telegram'))$('#telegram').onsubmit=e=>{e.preventDefault();const key=$('#botKey').value.trim();$('#botKey').value='';authorize(key)}
- if($('#inbox'))$('#inbox').onsubmit=e=>{e.preventDefault();if(!e.target.elements.idle.checked)return toast('برای جلوگیری از اختلال، ابتدا وضعیت صف را تأیید کنید.');feed('bot',{pollerIdle:true})}
+ renderBot()
+ if(hosted&&!access&&!connection&&!checkingBot&&!statusError)authorize()
  $('#botjson').onchange=async e=>{
  const f=e.target.files[0];if(!f)return
  try{
@@ -363,7 +443,7 @@ async function connect(auth){
  if($('#remote'))$('#remote').textContent='در حال بررسی واسط…'
  try{const response=await call('status',{},auth)
  if(response.service!=='shekar-v1')throw Error('هویت واسط تأیید نشد.')
- botCredential='';connection=response;access=auth;if(page==='links')connections();toast('اتصال واسط برقرار است.')}
+ connection=response;access=auth;if(page==='links')connections();toast('اتصال واسط برقرار است.')}
  catch(err){access=null;connection=null;if(page==='links'){connections();$('#remote').textContent=err.message}}
  finally{busy=false}
 }
@@ -493,8 +573,12 @@ document.addEventListener('click',async e=>{
  const rows=page==='compare'?picked.map(lookup):visible;if(!rows.length)return toast('آگهی برای خروجی نیست.')
  download('shekar-'+(demo?'divar-':'')+today()+'.csv',csv(rows,db()),'text/csv;charset=utf-8');break}
  case 'backup':download('shekar-'+today()+'.json',JSON.stringify({version:1,rows:mine}),'application/json');break
+ case 'hunt':startHunt(true);break
+ case 'manage':startHunt(false);break
+ case 'huntModel':$('#huntForm').elements.query.value=id;break
+ case 'huntReset':huntFilters={...huntDefaults};persist('hunt',huntFilters);huntPanel();break
  case 'live':{let query=q;lastQuery=query;go('links');feed('search',{query});break}
- case 'exitBot':botCredential='';connection=null;remoteRows=[];sourceName='';connections();break
+ case 'checkBot':connection=null;authorize();renderBot();break
  case 'privateBot':openPrivate('bot');break
  case 'feed':feed(id);break
  case 'refresh':connect(access);break
@@ -502,7 +586,7 @@ document.addEventListener('click',async e=>{
  case 'previous':showRemote();break
  case 'fetchOne':feed('detail',{token:remoteRows[+id].token});break
  case 'take':take(remoteRows[+id]);break
- case 'post':post(a);break
+ case 'post':if(hosted&&!access&&!connection){await authorize();if(!lookup(id))break}post(a);break
  case 'copy':try{await navigator.clipboard.writeText($('pre').textContent);toast('متن کپی شد.')}catch{toast('متن را انتخاب و کپی کنید.')}break
  }
 })
@@ -514,5 +598,6 @@ if(hosted&&['search','bot','channel','links'].includes(route)){
  lastQuery=(params.get('q')||'').slice(0,90)
  go('links')
  if(route==='search'||route==='channel')feed(route,{query:lastQuery})
- else if(route==='bot')$('#telegram')?.scrollIntoView({block:'center'})
+ else if(route==='bot')$('#serverBot')?.scrollIntoView({block:'center'})
 }
+if(hosted&&['hunt','manage'].includes(route))startHunt(route==='hunt')
