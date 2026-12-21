@@ -693,8 +693,9 @@ const showRecentActions=(detail,row)=>{
   if(useful(row[10])){
    const event=el('div',undefined,'event');
    event.append(el('small','سوابق همین پرونده'),el('p',row[10]));prior.append(event);
-  }else prior.append(el('p','سابقه‌ای ثبت نشده است.','dy-log-empty'));
+  }else prior.append(el('p',caseIndexState==='loading'?'در حال خواندن سوابق تکمیلی…':'در داده‌های دریافتی سابقه‌ای برای این پرونده نمایش داده نشد.','dy-log-empty'));
  }
+ if(caseIndexState==='error')prior.append(el('p','سوابق تکمیلی بارگذاری نشد.','dy-log-empty'));
  const old=detail.querySelector('.dy-sourced-actions');
  if(old)old.replaceWith(prior);else detail.append(prior);
 }
@@ -1225,16 +1226,18 @@ function applyArchiveOverlay(state,rows){
 /* subcase-archives:start */
 function applySubcaseArchives(state,rows){
  const groups=new Map();
- if(!Array.isArray(rows)||!rows.length||rows.length>64)return;
+ state.subcaseArchiveDisplay=rows===undefined?'missing':'invalid';
+ if(!Array.isArray(rows)||rows.length>64)return;
  const ids=new Set();
  for(const x of rows){
-  if(!x||typeof x.id!=='string'||!/^\d{18}\/[12]$/.test(x.id)||ids.has(x.id)||typeof x.archive!=='string'||!/^\d{7}$/.test(x.archive)||!Number.isInteger(x.branch)||x.branch<1||x.branch>9999||!['civil','council','peace','execution'].includes(x.authority)||!['closed','active'].includes(x.status)||typeof x.observed!=='string'||!/^14\d{2}\/(0[1-9]|1[0-2])\/(0[1-9]|[12]\d|3[01])$/.test(x.observed))return;
+  if(!x||typeof x.id!=='string'||!/^\d{18}\/[1-9]\d{0,7}$/.test(x.id)||ids.has(x.id)||typeof x.archive!=='string'||!/^\d{7}$/.test(x.archive)||!Number.isInteger(x.branch)||x.branch<1||x.branch>9999||!['civil','council','peace','execution'].includes(x.authority)||!['closed','active'].includes(x.status)||typeof x.observed!=='string'||!/^14\d{2}\/(0[1-9]|1[0-2])\/(0[1-9]|[12]\d|3[01])$/.test(x.observed))return;
   const [base,sub]=x.id.split('/'), group=groups.get(base)??[];
   if(group.some(y=>y.archive===x.archive))return;
   group.push({...x,sub:Number(sub)});groups.set(base,group);ids.add(x.id);
  }
- for(const values of groups.values()){if(values.length!==2)return;values.sort((a,b)=>a.sub-b.sub);}
+ for(const values of groups.values())values.sort((a,b)=>a.sub-b.sub);
  state.subcaseArchives=groups;
+ state.subcaseArchiveDisplay='ready';
 }
 function subcaseArchivesFor(state,id){
  const v=String(id??'').normalize('NFKC').trim().replace(/\s*\/\s*/gu,'/').replace(/[۰-۹٠-٩]/gu,c=>String('۰۱۲۳۴۵۶۷۸۹'.includes(c)?'۰۱۲۳۴۵۶۷۸۹'.indexOf(c):'٠١٢٣٤٥٦٧٨٩'.indexOf(c)));
@@ -1260,7 +1263,7 @@ function showSubcaseArchives(details,state,id){
  }
  const panel=el('section',undefined,'dy-subcase-archives');panel.append(el('h4','ردیف‌های فرعی در عدل‌ایران'));
  const labels={civil:'دادگاه حقوقی',council:'شورای حل اختلاف',peace:'دادگاه صلح',execution:'اجرای احکام مدنی'};
- if(!rows.length)rows.push({});
+ if(!rows.length)panel.append(el('p',caseIndexState==='loading'?'در حال خواندن ردیف‌های فرعی…':'ردیف فرعیِ تأییدشده‌ای برای این پرونده نمایش داده نشد.','dy-log-empty'));
  for(const x of rows.sort((a,b)=>a.sub-b.sub)){
   const box=el('article',undefined,'dy-subcase-archive');
   const title=x.sub?'فرعی '+fmt.format(x.sub):'شماره فرعی ثبت نشده';
@@ -1271,7 +1274,8 @@ function showSubcaseArchives(details,state,id){
   field(d,'تأیید در عدل‌ایران',x.observed||'ثبت نشده',!!x.observed);
   box.append(d);panel.append(box);
  }
- if(caseIndexState==='error')panel.append(el('p','اطلاعات تکمیلی بارگذاری نشد.'));
+ if(caseIndexState==='error'||state?.subcaseArchiveDisplay==='invalid')panel.append(el('p','اطلاعات تکمیلی ردیف‌های فرعی قابل نمایش نیست.'));
+ else if(caseIndexState==='ready'&&state?.subcaseArchiveDisplay!=='ready')panel.append(el('p','اطلاعات تکمیلی ردیف‌های فرعی در نسخهٔ دریافتی موجود نیست.'));
  const old=details.querySelector('.dy-subcase-archives');
  if(old)old.replaceWith(panel);else details.append(panel);
 }
